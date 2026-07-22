@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Free-Field Document Generator</title>
+    <style>
+        :root {
+            --bg-color: #f7fafc;
+            --card-bg: #ffffff;
+            --text-main: #1a202c;
+            --text-muted: #718096;
+            --primary: #2c7a7b;
+            --primary-light: rgba(44, 122, 123, 0.1);
+            --accent: #dd6b20;
+            --border: #e2e8f0;
+            --danger: #e53e3e;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-color: #121620;
+                --card-bg: #1a202c;
+                --text-main: #edf2f7;
+                --text-muted: #a0aec0;
+                --primary: #4fd1c5;
+                --primary-light: rgba(79, 209, 197, 0.1);
+                --accent: #f6ad55;
+                --border: #2d3748;
+                --danger: #fc8181;
+            }
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 12px;
+        }
+        .app-container { width: 100%; max-width: 850px; margin: 0 auto; }
+        
+        /* HEADER */
+        header { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            margin-bottom: 16px; 
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border);
+        }
+        h1 { font-size: 1.3rem; margin: 0 0 2px 0; color: var(--primary); }
+        .subtitle { font-size: 0.8rem; color: var(--text-muted); margin: 0; }
+
+        .global-lang-switch {
+            display: flex;
+            background: var(--border);
+            padding: 3px;
+            border-radius: 8px;
+            gap: 2px;
+        }
+        .lang-btn {
+            border: none;
+            background: transparent;
+            padding: 6px 12px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .lang-btn.active {
+            background: var(--card-bg);
+            color: var(--primary);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        /* CARD & FORMS */
+        .card { background: var(--card-bg); border-radius: 12px; padding: 16px; margin-bottom: 16px; border: 1px solid var(--border); }
+        .section-title { font-size: 0.95rem; font-weight: 700; color: var(--primary); margin: 16px 0 10px 4px; text-transform: uppercase; }
+        .form-group { margin-bottom: 14px; }
+        .form-group.inline-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        
+        label { display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 4px; }
+        input[type="text"], input[type="number"], textarea, select { 
+            width: 100%; height: 42px; padding: 0 12px; border-radius: 8px; 
+            border: 1px solid var(--border); background: var(--bg-color); 
+            color: var(--text-main); font-size: 0.9rem; outline: none;
+        }
+        textarea { height: auto; padding: 8px 12px; }
+
+        /* DYNAMIC ITEMS TABLE */
+        .items-header {
+            display: grid;
+            grid-template-columns: 3fr 1fr 1.5fr 1.5fr 40px;
+            gap: 8px;
+            font-weight: 700;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            margin-bottom: 8px;
+            padding: 0 4px;
+        }
+        .item-row {
+            display: grid;
+            grid-template-columns: 3fr 1fr 1.5fr 1.5fr 40px;
+            gap: 8px;
+            margin-bottom: 8px;
+            align-items: center;
+        }
+        .btn-delete {
+            background: rgba(229, 62, 62, 0.1);
+            color: var(--danger);
+            border: 1px solid var(--danger);
+            border-radius: 8px;
+            height: 42px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        /* SUMMARY & BUTTONS */
+        .summary-box {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 6px;
+            margin-top: 16px;
+            padding-top: 12px;
+            border-top: 1px solid var(--border);
+            font-weight: 700;
+        }
+        .summary-line { display: flex; justify-content: space-between; width: 280px; font-size: 0.9rem; }
+        .summary-line.grand { font-size: 1.1rem; color: var(--primary); }
+
+        .btn { width: 100%; height: 44px; border: none; border-radius: 8px; font-size: 0.9rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 8px; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-secondary { background: var(--border); color: var(--text-main); }
+        .btn-accent { background: var(--accent); color: white; }
+        .btn-toggle-active { background: var(--primary-light); color: var(--primary); border: 1px solid var(--primary); }
+        .btn-toggle-inactive { background: var(--card-bg); color: var(--text-muted); border: 1px solid var(--border); }
+
+        #invoicePreviewFrame { width: 100%; height: 550px; border: 1px solid var(--border); border-radius: 12px; background: white; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <header>
+        <div>
+            <h1 data-i18n="appTitle">Free-Field Document Studio</h1>
+            <p class="subtitle" data-i18n="appSubtitle">Thai Online Solutions Enterprise Core Engine</p>
+        </div>
+        
+        <div class="global-lang-switch">
+            <button class="lang-btn active" id="btnLangEN" onclick="setLang('EN')">EN</button>
+            <button class="lang-btn" id="btnLangTH" onclick="setLang('TH')">ไทย</button>
+        </div>
+    </header>
+
+    <!-- CONFIGURATION & METADATA -->
+    <div class="card">
+        <div class="form-group inline-2">
+            <div>
+                <label data-i18n="lblDocType">Document Type</label>
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn btn-toggle-active" id="btnDocTypeQT" onclick="setDocType('QT')" data-i18n="btnQuotation">Quotation</button>
+                    <button class="btn btn-toggle-inactive" id="btnDocTypeIN" onclick="setDocType('IN')" data-i18n="btnInvoice">Invoice</button>
+                </div>
+            </div>
+            <div>
+                <label data-i18n="lblDocNum">Document Code Index</label>
+                <input type="text" id="docNumber" readonly style="background-color: var(--border);">
+            </div>
+        </div>
+    </div>
+
+    <!-- CLIENT DETAILS -->
+    <div class="section-title" data-i18n="secTitleCustomer">Client & Project Metadata</div>
+    <div class="card">
+        <div class="form-group">
+            <label data-i18n="lblClientName">Client Name / Business Entity</label>
+            <input type="text" id="customerName" value="Samui Luxury Villa Holdings" oninput="renderApp()">
+        </div>
+        <div class="form-group">
+            <label data-i18n="lblDeploymentLoc">Client Address / Site Location</label>
+            <textarea id="customerAddress" rows="2" oninput="renderApp()">Bophut Hills Sub-district, Koh Samui Island, 84320</textarea>
+        </div>
+    </div>
+
+    <!-- DYNAMIC FREE-FIELDS TABLE -->
+    <div class="section-title" data-i18n="secTitleItems">Line Items & Services (Free-Fields)</div>
+    <div class="card">
+        <div class="items-header">
+            <span data-i18n="colDesc">Item Description</span>
+            <span data-i18n="colQty">Qty</span>
+            <span data-i18n="colPrice">Unit Price (฿)</span>
+            <span data-i18n="colTotal">Amount (฿)</span>
+            <span></span>
+        </div>
+
+        <div id="itemsContainer"></div>
+
+        <button class="btn btn-secondary" onclick="addItemRow()" style="margin-top: 10px;" data-i18n="btnAddRow">+ Add Custom Field Row</button>
+
+        <!-- LIVE TOTALS -->
+        <div class="summary-box">
+            <div class="summary-line"><span data-i18n="lblSubtotal">Subtotal:</span><span id="txtSubtotal">0.00 ฿</span></div>
+            <div class="summary-line"><span data-i18n="lblVat">VAT (7%):</span><span id="txtVat">0.00 ฿</span></div>
+            <div class="summary-line grand"><span data-i18n="lblGrandTotal">Grand Total:</span><span id="txtGrandTotal">0.00 ฿</span></div>
+        </div>
+    </div>
+
+    <!-- FREE-FIELD REMARKS / FOOTER NOTE -->
+    <div class="section-title" data-i18n="secTitleNotes">Notes & Payment Conditions</div>
+    <div class="card">
+        <div class="form-group">
+            <textarea id="docNotes" rows="2" placeholder="e.g. Payment due within 30 days via Kasikorn Bank..." oninput="renderApp()"></textarea>
+        </div>
+    </div>
+
+    <!-- EXPORT & REPO SYNC -->
+    <div class="card" style="border: 2px dashed var(--accent);">
+        <label style="color:var(--accent); font-weight:800;" data-i18n="lblTargetRepo">GitHub Repository Vault Sync</label>
+        <button class="btn btn-accent" onclick="commitDocumentToGitHub()" style="margin-top:8px;" data-i18n="btnSaveVault">☁️ Save Document to Repo Vault</button>
+    </div>
+
+    <div style="display: flex; gap: 8px; margin-bottom: 16px;">
+        <button class="btn btn-primary" onclick="renderApp()" data-i18n="btnRefreshFrame">Update Live Preview</button>
+        <button class="btn btn-primary" style="background:#4a5568;" onclick="triggerPrintPDF()" data-i18n="btnPrintPDF">Print / Export PDF</button>
+    </div>
+
+    <div class="section-title" data-i18n="secTitlePreview">Document Sandbox Preview</div>
+    <iframe id="invoicePreviewFrame"></iframe>
+</div>
+
+<script>
+    let currentDocType = 'QT';
+    let currentLang = 'EN';
+    let randomSuffix = Math.floor(10 + Math.random() * 90);
+
+    // Initial Default Free Fields Data
+    let itemsData = [
+        { desc: "High-Efficiency Monocrystalline Solar Panels 550W", qty: 16, price: 5200 },
+        { desc: "3-Phase Grid-Tied Solar Inverter System", qty: 1, price: 45000 },
+        { desc: "On-Site Installation, Structural Engineering & Cabling", qty: 1, price: 35000 }
+    ];
+
+    const companyProfile = {
+        name: "Thai Online Solutions Co Ltd",
+        taxId: "DBD 085567012791",
+        address: "80210 Khanom, Thailand",
+        tel: "Tel: 064 193 7470"
+    };
+
+    const dict = {
+        EN: {
+            appTitle: "Free-Field Document Studio",
+            appSubtitle: "Thai Online Solutions Enterprise Core Engine",
+            lblDocType: "Document Type",
+            btnQuotation: "Quotation",
+            btnInvoice: "Invoice",
+            lblDocNum: "Document Code Index",
+            secTitleCustomer: "Client & Project Metadata",
+            lblClientName: "Client Name / Business Entity",
+            lblDeploymentLoc: "Client Address / Site Location",
+            secTitleItems: "Line Items & Services (Free-Fields)",
+            colDesc: "Item Description",
+            colQty: "Qty",
+            colPrice: "Unit Price (฿)",
+            colTotal: "Amount (฿)",
+            btnAddRow: "+ Add Custom Field Row",
+            lblSubtotal: "Subtotal:",
+            lblVat: "VAT (7%):",
+            lblGrandTotal: "Grand Total:",
+            secTitleNotes: "Notes & Payment Conditions",
+            lblTargetRepo: "GitHub Repository Vault Sync",
+            btnSaveVault: "☁️ Save Document to Repo Vault",
+            btnRefreshFrame: "Update Live Preview",
+            btnPrintPDF: "Print / Export PDF",
+            secTitlePreview: "Document Sandbox Preview",
+            
+            // PDF Dictionary
+            titleQT: "QUOTATION", titleIN: "INVOICE", docNumLabel: "Document No:", dateLabel: "Date:",
+            from: "Issuer / Vendor:", to: "Client / Recipient:", taxLabel: "Tax ID:",
+            totalBeforeVat: "Total Before VAT", vat: "Value Added Tax (VAT 7%)", grandTotal: "Grand Total Amount (THB)",
+            currency: "THB", descTableHead: "Description", qtyHead: "Qty", priceHead: "Unit Price", subtotalTableHead: "Amount"
+        },
+        TH: {
+            appTitle: "ระบบสร้างเอกสารอิสระ (Free-Fields)",
+            appSubtitle: "ระบบประมวลผลหลัก ไทย ออนไลน์ โซลูชั่นส์",
+            lblDocType: "ประเภทเอกสาร",
+            btnQuotation: "ใบเสนอราคา",
+            btnInvoice: "ใบแจ้งหนี้",
+            lblDocNum: "รหัสอ้างอิงเอกสาร",
+            secTitleCustomer: "ข้อมูลลูกค้าและสถานที่จัดส่ง",
+            lblClientName: "ชื่อลูกค้า / ชื่อบริษัท",
+            lblDeploymentLoc: "ที่อยู่ลูกค้า / สถานที่ติดตั้ง",
+            secTitleItems: "รายการสินค้าและบริการ (กำหนดเอง)",
+            colDesc: "รายละเอียดสินค้า / บริการ",
+            colQty: "จำนวน",
+            colPrice: "ราคา/หน่วย (บาท)",
+            colTotal: "จำนวนเงิน (บาท)",
+            btnAddRow: "+ เพิ่มรายการสินค้า",
+            lblSubtotal: "รวมมูลค่าสินค้า:",
+            lblVat: "ภาษีมูลค่าเพิ่ม (7%):",
+            lblGrandTotal: "จำนวนเงินรวมทั้งสิ้น:",
+            secTitleNotes: "เงื่อนไขการชำระเงิน / หมายเหตุ",
+            lblTargetRepo: "ซิงค์ข้อมูลกับ GitHub Repository Vault",
+            btnSaveVault: "☁️ บันทึกเอกสารเข้าสู่ Repo Vault",
+            btnRefreshFrame: "อัปเดตตัวอย่างเอกสาร",
+            btnPrintPDF: "พิมพ์ / ส่งออก PDF",
+            secTitlePreview: "ตัวอย่างเอกสารฉบับจริง",
+
+            // PDF Dictionary
+            titleQT: "ใบเสนอราคา (QUOTATION)", titleIN: "ใบแจ้งหนี้ (INVOICE)", docNumLabel: "เลขที่เอกสาร:", dateLabel: "วันที่:",
+            from: "ผู้จัดจำหน่าย / ผู้ให้บริการ:", to: "ชื่อลูกค้า / ที่อยู่จัดส่ง:", taxLabel: "เลขประจำตัวผู้เสียภาษี:",
+            totalBeforeVat: "รวมมูลค่าก่อนภาษีมูลค่าเพิ่ม", vat: "ภาษีมูลค่าเพิ่ม (VAT 7%)", grandTotal: "จำนวนเงินรวมทั้งสิ้น (บาท)",
+            currency: "บาท", descTableHead: "รายการสินค้า / บริการ", qtyHead: "จำนวน", priceHead: "ราคา/หน่วย", subtotalTableHead: "จำนวนเงิน"
+        }
+    };
+
+    function setLang(lang) {
+        currentLang = lang;
+        document.getElementById('btnLangEN').className = lang === 'EN' ? 'lang-btn active' : 'lang-btn';
+        document.getElementById('btnLangTH').className = lang === 'TH' ? 'lang-btn active' : 'lang-btn';
+
+        const labels = dict[currentLang];
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+            const key = el.getAttribute('data-i18n');
+            if (labels[key]) el.innerText = labels[key];
+        });
+
+        renderApp();
+    }
+
+    function setDocType(type) {
+        currentDocType = type;
+        document.getElementById('btnDocTypeQT').className = type === 'QT' ? 'btn btn-toggle-active' : 'btn btn-toggle-inactive';
+        document.getElementById('btnDocTypeIN').className = type === 'IN' ? 'btn btn-toggle-active' : 'btn btn-toggle-inactive';
+        generateDocNumberString();
+        renderApp();
+    }
+
+    function generateDocNumberString() {
+        const d = new Date();
+        const dd = String(d.getDate()).padStart(2, '0');
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        document.getElementById('docNumber').value = `${currentDocType}${dd}${mm}${randomSuffix}`;
+    }
+
+    function addItemRow() {
+        itemsData.push({ desc: "", qty: 1, price: 0 });
+        renderItemsForm();
+        renderApp();
+    }
+
+    function deleteItemRow(index) {
+        itemsData.splice(index, 1);
+        renderItemsForm();
+        renderApp();
+    }
+
+    function updateItemValue(index, field, value) {
+        if (field === 'qty' || field === 'price') {
+            itemsData[index][field] = parseFloat(value) || 0;
+        } else {
+            itemsData[index][field] = value;
+        }
+        
+        // Live update line item total display
+        const lineTotal = itemsData[index].qty * itemsData[index].price;
+        const totalEl = document.getElementById(`lineTotal_${index}`);
+        if(totalEl) totalEl.innerText = `${lineTotal.toLocaleString('en-US', {minimumFractionDigits: 2})}`;
+
+        calculateTotals();
+        updateIframePreview();
+    }
+
+    function renderItemsForm() {
+        const container = document.getElementById('itemsContainer');
+        container.innerHTML = '';
+
+        itemsData.forEach((item, index) => {
+            const lineTotal = item.qty * item.price;
+            const row = document.createElement('div');
+            row.className = 'item-row';
+            row.innerHTML = `
+                <input type="text" value="${item.desc}" placeholder="Description" oninput="updateItemValue(${index}, 'desc', this.value)">
+                <input type="number" value="${item.qty}" min="1" oninput="updateItemValue(${index}, 'qty', this.value)">
+                <input type="number" value="${item.price}" oninput="updateItemValue(${index}, 'price', this.value)">
+                <div style="font-weight:bold; font-size:0.85rem; text-align:right;" id="lineTotal_${index}">${lineTotal.toLocaleString('en-US', {minimumFractionDigits: 2})}</div>
+                <button class="btn-delete" onclick="deleteItemRow(${index})">✕</button>
+            `;
+            container.appendChild(row);
+        });
+    }
+
+    function calculateTotals() {
+        let subtotal = 0;
+        itemsData.forEach(item => { subtotal += (item.qty * item.price); });
+
+        const vat = subtotal * 0.07;
+        const grandTotal = subtotal + vat;
+
+        document.getElementById('txtSubtotal').innerText = `${subtotal.toLocaleString('en-US', {minimumFractionDigits: 2})} ฿`;
+        document.getElementById('txtVat').innerText = `${vat.toLocaleString('en-US', {minimumFractionDigits: 2})} ฿`;
+        document.getElementById('txtGrandTotal').innerText = `${grandTotal.toLocaleString('en-US', {minimumFractionDigits: 2})} ฿`;
+
+        return { subtotal, vat, grandTotal };
+    }
+
+    function buildDocumentHTML() {
+        const labels = dict[currentLang];
+        const dateStr = new Date().toLocaleDateString('en-GB');
+        const custName = document.getElementById('customerName').value;
+        const custAddr = document.getElementById('customerAddress').value;
+        const docNotes = document.getElementById('docNotes').value;
+        const docNum = document.getElementById('docNumber').value;
+        const totals = calculateTotals();
+
+        let rowsHtml = '';
+        itemsData.forEach(item => {
+            const amount = item.qty * item.price;
+            rowsHtml += `
+                <tr>
+                    <td>${item.desc || '-'}</td>
+                    <td style="text-align:center;">${item.qty}</td>
+                    <td class="num-col">${item.price.toLocaleString('en-US', {minimumFractionDigits: 2})}</td>
+                    <td class="num-col">${amount.toLocaleString('en-US', {minimumFractionDigits: 2})}</td>
+                </tr>
+            `;
+        });
+
+        return `<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body { font-family: sans-serif; color: #2d3748; padding: 25px; background: white; font-size: 13px; }
+        table { width: 100%; border-collapse: collapse; }
+        .title-banner { font-size: 22px; font-weight: bold; color: #2c7a7b; text-align: right; }
+        .party-box { font-weight: bold; color: #2c7a7b; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; text-transform: uppercase; margin-bottom: 5px; }
+        .line-table th { background: #2c7a7b; color: white; padding: 8px; text-align: left; font-size: 11px; }
+        .line-table td { padding: 10px 8px; border-bottom: 1px solid #e2e8f0; font-weight: 500; }
+        .num-col { text-align: right; }
+        .summary-table { width: 45%; margin-left: auto; margin-top: 15px; }
+        .summary-table td { padding: 6px; border-bottom: 1px solid #e2e8f0; font-weight: bold; }
+        .grand-row { background: #e6fffa; color: #2c7a7b; font-size: 14px; }
+        .notes-box { background: #f7fafc; border: 1px solid #e2e8f0; padding: 12px; margin-top: 25px; border-radius: 6px; font-size: 11px; color: #4a5568; }
+    </style>
+</head>
+<body>
+    <table style="margin-bottom: 25px;">
+        <tr>
+            <td>
+                <div style="font-size: 16px; font-weight: bold;">${companyProfile.name}</div>
+                <div style="color: #4a5568; font-size: 12px; margin-top: 3px;">
+                    <strong>${labels.taxLabel}</strong> ${companyProfile.taxId}<br>
+                    ${companyProfile.address}<br>
+                    ${companyProfile.tel}
+                </div>
+            </td>
+            <td style="text-align: right;">
+                <div class="title-banner">${currentDocType === 'QT' ? labels.titleQT : labels.titleIN}</div>
+                <div style="font-size:11px; margin-top:4px;"><strong>${labels.docNumLabel}</strong> ${docNum}</div>
+                <div style="font-size:11px;"><strong>${labels.dateLabel}</strong> ${dateStr}</div>
+            </td>
+        </tr>
+    </table>
+
+    <table style="margin-bottom: 30px;">
+        <tr>
+            <td style="width: 50%; vertical-align: top; padding-right: 15px;">
+                <div class="party-box">${labels.from}</div>
+                <strong>${companyProfile.name}</strong><br>
+                <span style="font-size:11px; color:#4a5568;">${companyProfile.address}</span>
+            </td>
+            <td style="width: 50%; vertical-align: top;">
+                <div class="party-box">${labels.to}</div>
+                <strong>${custName}</strong><br>
+                <span style="font-size:11px; color:#4a5568;">${custAddr}</span>
+            </td>
+        </tr>
+    </table>
+
+    <table class="line-table">
+        <thead>
+            <tr>
+                <th>${labels.descTableHead}</th>
+                <th style="text-align:center;">${labels.qtyHead}</th>
+                <th class="num-col">${labels.priceHead} (${labels.currency})</th>
+                <th class="num-col">${labels.subtotalTableHead} (${labels.currency})</th>
+            </tr>
+        </thead>
+        <tbody>
+            ${rowsHtml}
+        </tbody>
+    </table>
+
+    <table class="summary-table">
+        <tr><td>${labels.totalBeforeVat}</td><td class="num-col">${totals.subtotal.toLocaleString('en-US', {minimumFractionDigits: 2})}</td></tr>
+        <tr><td>${labels.vat}</td><td class="num-col">${totals.vat.toLocaleString('en-US', {minimumFractionDigits: 2})}</td></tr>
+        <tr class="grand-row"><td>${labels.grandTotal}</td><td class="num-col">${totals.grandTotal.toLocaleString('en-US', {minimumFractionDigits: 2})}</td></tr>
+    </table>
+
+    ${docNotes ? `<div class="notes-box"><strong>Notes / Instructions:</strong><br>${docNotes.replace(/\n/g, '<br>')}</div>` : ''}
+</body>
+</html>`;
+    }
+
+    function updateIframePreview() {
+        document.getElementById('invoicePreviewFrame').srcdoc = buildDocumentHTML();
+    }
+
+    function renderApp() {
+        calculateTotals();
+        updateIframePreview();
+    }
+
+    function triggerPrintPDF() {
+        const frame = document.getElementById('invoicePreviewFrame');
+        frame.contentWindow.focus();
+        frame.contentWindow.print();
+    }
+
+    async function commitDocumentToGitHub() {
+        const token = prompt("Provide your GitHub Personal Access Token (PAT):");
+        if (!token) return;
+
+        const docNum = document.getElementById('docNumber').value;
+        const totals = calculateTotals();
+        
+        const savePayload = {
+            metadata: {
+                documentNumber: docNum,
+                documentType: currentDocType,
+                language: currentLang,
+                timestamp: new Date().toISOString(),
+                company: companyProfile,
+                customer: { name: document.getElementById('customerName').value, address: document.getElementById('customerAddress').value }
+            },
+            items: itemsData,
+            totals: totals,
+            notes: document.getElementById('docNotes').value
+        };
+
+        const convertedJsonString = JSON.stringify(savePayload, null, 2);
+        const base64EncodedContent = btoa(unescape(encodeURIComponent(convertedJsonString)));
+        const targetApiEndpointUrl = `https://api.github.com/repos/artteabcn/solarcalc/contents/vault/${docNum}.json`;
+
+        try {
+            const initialCheckResponse = await fetch(targetApiEndpointUrl, {
+                headers: { "Authorization": `token ${token}`, "Accept": "application/vnd.github.v3+json" }
+            });
+            
+            let sha = null;
+            if (initialCheckResponse.status === 200) {
+                const currentFileMetadata = await initialCheckResponse.json();
+                sha = currentFileMetadata.sha;
+            }
+
+            const putBodyData = {
+                message: `vault(free-field): log document ${docNum}`,
+                content: base64EncodedContent
+            };
+            if (sha) putBodyData.sha = sha;
+
+            const executeCommitResponse = await fetch(targetApiEndpointUrl, {
+                method: "PUT",
+                headers: { "Authorization": `token ${token}`, "Content-Type": "application/json" },
+                body: JSON.stringify(putBodyData)
+            });
+
+            if (executeCommitResponse.ok) {
+                alert(`🚀 Document saved successfully to artteabcn/solarcalc under vault/${docNum}.json`);
+            } else {
+                const errorLog = await executeCommitResponse.json();
+                alert(`❌ GitHub sync failed: ${errorLog.message}`);
+            }
+        } catch (err) {
+            alert(`❌ Network failure: ${err.message}`);
+        }
+    }
+
+    window.onload = function() {
+        generateDocNumberString();
+        renderItemsForm();
+        renderApp();
+    };
+</script>
+</body>
+</html>
