@@ -47,6 +47,8 @@
             margin-bottom: 16px; 
             padding-bottom: 12px;
             border-bottom: 1px solid var(--border);
+            flex-wrap: wrap;
+            gap: 12px;
         }
         h1 { font-size: 1.3rem; margin: 0 0 2px 0; color: var(--primary); }
         .subtitle { font-size: 0.8rem; color: var(--text-muted); margin: 0; }
@@ -88,7 +90,7 @@
         .form-group.inline-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
         
         label { display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 4px; }
-        input[type="text"], input[type="number"], textarea, select { 
+        input[type="text"], input[type="password"], input[type="number"], textarea, select { 
             width: 100%; height: 42px; padding: 0 12px; border-radius: 8px; 
             border: 1px solid var(--border); background: var(--bg-color); 
             color: var(--text-main); font-size: 0.9rem; outline: none;
@@ -146,6 +148,23 @@
         .btn-toggle-inactive { background: var(--card-bg); color: var(--text-muted); border: 1px solid var(--border); }
 
         #invoicePreviewFrame { width: 100%; height: 550px; border: 1px solid var(--border); border-radius: 12px; background: white; }
+
+        /* RESPONSIVE LAYOUT IMPROVEMENTS */
+        @media (max-width: 600px) {
+            .form-group.inline-2 { grid-template-columns: 1fr; }
+            .items-header { display: none; }
+            .item-row {
+                grid-template-columns: 1fr 1fr;
+                gap: 6px;
+                padding: 10px;
+                background: var(--bg-color);
+                border-radius: 8px;
+                border: 1px solid var(--border);
+            }
+            .item-row input[type="text"] { grid-column: span 2; }
+            .btn-delete { grid-column: span 2; }
+            .summary-line { width: 100%; }
+        }
     </style>
 </head>
 <body>
@@ -235,10 +254,34 @@
         </div>
     </div>
 
-    <!-- EXPORT & REPO SYNC -->
+    <!-- EXPORT & REPO SYNC VAULT SETTINGS -->
     <div class="card" style="border: 2px dashed var(--accent);">
         <label style="color:var(--accent); font-weight:800;" data-i18n="lblTargetRepo">GitHub Repository Vault Sync</label>
+        
+        <div class="form-group" style="margin-top: 10px;">
+            <label data-i18n="lblGitToken">GitHub Personal Access Token (PAT)</label>
+            <input type="password" id="gitTokenInput" placeholder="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" oninput="handleTokenInput()">
+            <div style="display: flex; align-items: center; gap: 8px; margin-top: 6px;">
+                <input type="checkbox" id="chkRememberToken" onchange="toggleRememberToken()" style="width: auto; height: auto;">
+                <label for="chkRememberToken" style="font-weight: normal; margin-bottom: 0;" data-i18n="lblRememberKey">Remember Key on this Device</label>
+            </div>
+        </div>
+
         <button class="btn btn-accent" onclick="commitDocumentToGitHub()" style="margin-top:8px;" data-i18n="btnSaveVault">☁️ Save Document to Repo Vault</button>
+    </div>
+
+    <!-- RECALL & BROWSE REPO VAULT -->
+    <div class="section-title" data-i18n="secTitleVault">Vault Explorer & Recall</div>
+    <div class="card">
+        <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+            <button class="btn btn-secondary" onclick="fetchVaultDocuments()" data-i18n="btnFetchVault">🔍 Browse Documents in Vault</button>
+        </div>
+        <div class="form-group">
+            <label data-i18n="lblSelectVaultDoc">Select Saved Document to Recall</label>
+            <select id="vaultDocumentSelect" onchange="loadSelectedVaultDocument()">
+                <option value="" data-i18n="optSelectDoc">-- Click Browse Vault to load files --</option>
+            </select>
+        </div>
     </div>
 
     <div style="display: flex; gap: 8px; margin-bottom: 16px;">
@@ -297,7 +340,13 @@
             lblGrandTotal: "Grand Total:",
             secTitleNotes: "Notes & Payment Conditions",
             lblTargetRepo: "GitHub Repository Vault Sync",
+            lblGitToken: "GitHub Personal Access Token (PAT)",
+            lblRememberKey: "Remember Key on this Device",
             btnSaveVault: "☁️ Save Document to Repo Vault",
+            secTitleVault: "Vault Explorer & Recall",
+            btnFetchVault: "🔍 Browse Documents in Vault",
+            lblSelectVaultDoc: "Select Saved Document to Recall",
+            optSelectDoc: "-- Click Browse Vault to load files --",
             btnRefreshFrame: "Update Live Preview",
             btnPrintPDF: "Print / Export PDF",
             secTitlePreview: "Document Sandbox Preview",
@@ -332,7 +381,13 @@
             lblGrandTotal: "จำนวนเงินรวมทั้งสิ้น:",
             secTitleNotes: "เงื่อนไขการชำระเงิน / หมายเหตุ",
             lblTargetRepo: "ซิงค์ข้อมูลกับ GitHub Repository Vault",
+            lblGitToken: "รหัส GitHub Personal Access Token (PAT)",
+            lblRememberKey: "บันทึกรหัสไว้ในอุปกรณ์นี้",
             btnSaveVault: "☁️ บันทึกเอกสารเข้าสู่ Repo Vault",
+            secTitleVault: "เรียกดูและดึงข้อมูลเอกสารเก่า (Vault)",
+            btnFetchVault: "🔍 ค้นหาเอกสารใน คลัง Repo Vault",
+            lblSelectVaultDoc: "เลือกเอกสารที่ต้องการเรียกคืนข้อมูล",
+            optSelectDoc: "-- กดค้นหาเอกสารเพื่อแสดงรายการ --",
             btnRefreshFrame: "อัปเดตตัวอย่างเอกสาร",
             btnPrintPDF: "พิมพ์ / ส่งออก PDF",
             secTitlePreview: "ตัวอย่างเอกสารฉบับจริง",
@@ -479,6 +534,7 @@
 <html>
 <head>
     <style>
+        @page { size: auto; margin: 15mm; }
         body { font-family: sans-serif; color: #2d3748; padding: 30px; background: white; font-size: 13px; }
         table { width: 100%; border-collapse: collapse; }
         .title-banner { font-size: 22px; font-weight: bold; color: #2c7a7b; text-align: right; }
@@ -552,6 +608,7 @@
 <html>
 <head>
     <style>
+        @page { size: auto; margin: 15mm; }
         body { font-family: sans-serif; color: #2d3748; padding: 25px; background: white; font-size: 13px; }
         table { width: 100%; border-collapse: collapse; }
         .title-banner { font-size: 22px; font-weight: bold; color: #2c7a7b; text-align: right; }
@@ -640,8 +697,48 @@
         frame.contentWindow.print();
     }
 
+    /* GIT TOKEN PERSISTENCE HELPERS */
+    function initGitToken() {
+        const savedToken = localStorage.getItem('tos_github_pat');
+        if (savedToken) {
+            document.getElementById('gitTokenInput').value = savedToken;
+            document.getElementById('chkRememberToken').checked = true;
+        }
+    }
+
+    function handleTokenInput() {
+        if (document.getElementById('chkRememberToken').checked) {
+            const token = document.getElementById('gitTokenInput').value.trim();
+            localStorage.setItem('tos_github_pat', token);
+        }
+    }
+
+    function toggleRememberToken() {
+        const isChecked = document.getElementById('chkRememberToken').checked;
+        const token = document.getElementById('gitTokenInput').value.trim();
+        if (isChecked && token) {
+            localStorage.setItem('tos_github_pat', token);
+        } else if (!isChecked) {
+            localStorage.removeItem('tos_github_pat');
+        }
+    }
+
+    function getActiveGitToken() {
+        let token = document.getElementById('gitTokenInput').value.trim();
+        if (!token) {
+            token = prompt("Provide your GitHub Personal Access Token (PAT):");
+            if (token) {
+                document.getElementById('gitTokenInput').value = token;
+                if (document.getElementById('chkRememberToken').checked) {
+                    localStorage.setItem('tos_github_pat', token);
+                }
+            }
+        }
+        return token;
+    }
+
     async function commitDocumentToGitHub() {
-        const token = prompt("Provide your GitHub Personal Access Token (PAT):");
+        const token = getActiveGitToken();
         if (!token) return;
 
         const docNum = document.getElementById('docNumber').value;
@@ -691,6 +788,7 @@
 
             if (executeCommitResponse.ok) {
                 alert(`🚀 Document saved successfully to artteabcn/solarcalc under vault/${docNum}.json`);
+                fetchVaultDocuments(); // Auto refresh select box list
             } else {
                 const errorLog = await executeCommitResponse.json();
                 alert(`❌ GitHub sync failed: ${errorLog.message}`);
@@ -700,7 +798,100 @@
         }
     }
 
+    /* VAULT RECALL & BROWSER FUNCTIONS */
+    async function fetchVaultDocuments() {
+        const token = getActiveGitToken();
+        if (!token) return;
+
+        const targetApiEndpointUrl = `https://api.github.com/repos/artteabcn/solarcalc/contents/vault`;
+        const selectEl = document.getElementById('vaultDocumentSelect');
+
+        try {
+            const response = await fetch(targetApiEndpointUrl, {
+                headers: { "Authorization": `token ${token}`, "Accept": "application/vnd.github.v3+json" }
+            });
+
+            if (!response.ok) {
+                const errorLog = await response.json();
+                alert(`❌ Failed to fetch vault contents: ${errorLog.message}`);
+                return;
+            }
+
+            const files = await response.json();
+            const jsonFiles = files.filter(file => file.name.endsWith('.json'));
+
+            selectEl.innerHTML = `<option value="">-- ${jsonFiles.length} Saved Document(s) Found --</option>`;
+
+            jsonFiles.forEach(file => {
+                const opt = document.createElement('option');
+                opt.value = file.download_url;
+                opt.innerText = file.name;
+                selectEl.appendChild(opt);
+            });
+
+            if (jsonFiles.length === 0) {
+                alert("Vault is currently empty.");
+            }
+        } catch (err) {
+            alert(`❌ Network error while listing vault: ${err.message}`);
+        }
+    }
+
+    async function loadSelectedVaultDocument() {
+        const downloadUrl = document.getElementById('vaultDocumentSelect').value;
+        if (!downloadUrl) return;
+
+        const token = getActiveGitToken();
+
+        try {
+            const response = await fetch(downloadUrl, {
+                headers: token ? { "Authorization": `token ${token}` } : {}
+            });
+
+            if (!response.ok) {
+                alert("Failed to load document content.");
+                return;
+            }
+
+            const docData = await response.json();
+
+            // Populate Form Fields
+            if (docData.metadata) {
+                document.getElementById('docNumber').value = docData.metadata.documentNumber || document.getElementById('docNumber').value;
+                
+                if (docData.metadata.customer) {
+                    document.getElementById('customerName').value = docData.metadata.customer.name || '';
+                    document.getElementById('customerAddress').value = docData.metadata.customer.address || '';
+                }
+
+                if (docData.metadata.documentType) {
+                    setDocType(docData.metadata.documentType);
+                }
+                if (docData.metadata.language) {
+                    setLang(docData.metadata.language);
+                }
+                if (docData.metadata.currency) {
+                    setCurrency(docData.metadata.currency);
+                }
+            }
+
+            if (docData.items && Array.isArray(docData.items)) {
+                itemsData = docData.items;
+            }
+
+            if (docData.notes) {
+                document.getElementById('docNotes').value = docData.notes;
+            }
+
+            renderApp();
+            alert(`✅ Recalled Document ${docData.metadata?.documentNumber || ''} successfully!`);
+        } catch (err) {
+            alert(`❌ Failed to parse document data: ${err.message}`);
+        }
+    }
+
     window.onload = function() {
+        initGitToken();
         generateDocNumberString();
         renderApp();
     };
