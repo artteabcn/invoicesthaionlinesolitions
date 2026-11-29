@@ -2,8 +2,17 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Free-Field Document Studio</title>
+    <meta name="description" content="Quotations, invoices and receipts for Thai Online Solutions Co Ltd">
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7fafc">
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121620">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Documents">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <style>
         :root {
             --bg-color: #f7fafc;
@@ -34,12 +43,17 @@
             }
         }
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overscroll-behavior: none; }
+        button, label { touch-action: manipulation; }
+        button { -webkit-user-select: none; user-select: none; }
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             background-color: var(--bg-color);
             color: var(--text-main);
             margin: 0;
-            padding: 12px;
+            overscroll-behavior: none;
+            padding: calc(12px + env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px))
+                calc(12px + env(safe-area-inset-bottom, 0px)) calc(12px + env(safe-area-inset-left, 0px));
         }
         .app-container { width: 100%; max-width: 850px; margin: 0 auto; }
         
@@ -79,7 +93,8 @@
             color: var(--text-muted);
             border-radius: 6px;
             cursor: pointer;
-            transition: all 0.2s ease;
+            min-height: 40px;
+            transition: background-color 150ms ease, color 150ms ease, transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
         }
         .toggle-btn.active {
             background: var(--card-bg);
@@ -97,7 +112,7 @@
         input[type="text"], input[type="password"], input[type="number"], textarea, select { 
             width: 100%; height: 42px; padding: 0 12px; border-radius: 8px; 
             border: 1px solid var(--border); background: var(--bg-color); 
-            color: var(--text-main); font-size: 0.9rem;
+            color: var(--text-main); font-size: 16px;
         }
         :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
         textarea { height: auto; padding: 8px 12px; }
@@ -156,6 +171,15 @@
         .btn-accent { background: var(--accent); color: var(--on-accent); }
         .btn-toggle-active { background: var(--primary-light); color: var(--primary); border: 1px solid var(--primary); }
         .btn-toggle-inactive { background: var(--card-bg); color: var(--text-muted); border: 1px solid var(--border); }
+
+        .btn, .btn-delete { transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
+        .btn:active, .btn-delete:active, .toggle-btn:active { transform: scale(0.97); }
+        @media (prefers-reduced-motion: reduce) {
+            .btn, .btn-delete, .toggle-btn { transition: none; }
+            .btn:active, .btn-delete:active, .toggle-btn:active { transform: none; }
+        }
+        .doc-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .doc-actions .btn { height: auto; min-height: 44px; padding: 6px 10px; margin: 0; }
 
         #invoicePreviewFrame { width: 100%; height: 550px; border: 1px solid var(--border); border-radius: 12px; background: white; }
 
@@ -217,6 +241,11 @@
                 <input type="text" id="docNumber" readonly style="background-color: var(--border);">
             </div>
         </div>
+        <div class="doc-actions">
+            <button type="button" class="btn btn-secondary" onclick="copyAsNewDocument()" data-i18n="btnCopyNew">Copy as new document</button>
+            <button type="button" class="btn btn-secondary" onclick="startBlankDocument()" data-i18n="btnNewBlank">New blank document</button>
+        </div>
+        <p class="hint" data-i18n="draftNote">The open document is kept on this device, even if the page reloads.</p>
     </div>
 
     <!-- CLIENT DETAILS -->
@@ -316,6 +345,8 @@
     let docIdentity = {};
     // Totals of an older receipt that was saved without its line items.
     let recalledReceiptTotals = null;
+    const DRAFT_KEY = 'tos_draft';
+    const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
     let itemsData = [
         { desc: "High-Efficiency Monocrystalline Solar Panels 550W", qty: 16, price: 5200 },
@@ -372,7 +403,11 @@
             currencyNote: "Switching currency changes the symbol only. Prices are not converted.",
             btnDeleteRow: "Delete row",
             promptToken: "Provide your GitHub Personal Access Token (PAT):",
-            confirmOverwrite: "{doc} is already saved in the vault. Replace the saved copy?",
+            confirmOverwrite: "{doc} is already saved: {oldTotal}, dated {oldDate}.\nReplace it with {newTotal}, dated {newDate}?\n\nTo keep it, press Cancel, then \"Copy as new document\".",
+            btnCopyNew: "Copy as new document",
+            btnNewBlank: "New blank document",
+            confirmNewBlank: "Clear the form and start a new document? Anything not saved to the vault will be lost.",
+            draftNote: "The open document is kept on this device, even if the page reloads.",
             msgSaved: "{doc} was saved to the vault.",
             msgSaveFailed: "Saving to the vault failed",
             msgListFailed: "Could not list the vault",
@@ -426,7 +461,11 @@
             currencyNote: "การเปลี่ยนสกุลเงินจะเปลี่ยนเฉพาะสัญลักษณ์ ไม่มีการแปลงราคา",
             btnDeleteRow: "ลบรายการ",
             promptToken: "กรุณาใส่ GitHub Personal Access Token (PAT):",
-            confirmOverwrite: "{doc} ถูกบันทึกไว้ในคลังแล้ว ต้องการเขียนทับหรือไม่",
+            confirmOverwrite: "{doc} ถูกบันทึกไว้แล้ว: {oldTotal} ลงวันที่ {oldDate}\nต้องการเขียนทับด้วย {newTotal} ลงวันที่ {newDate} หรือไม่\n\nหากต้องการเก็บฉบับเดิม ให้กด ยกเลิก แล้วกด \"คัดลอกเป็นเอกสารใหม่\"",
+            btnCopyNew: "คัดลอกเป็นเอกสารใหม่",
+            btnNewBlank: "เอกสารเปล่าใหม่",
+            confirmNewBlank: "ล้างแบบฟอร์มและเริ่มเอกสารใหม่หรือไม่ ข้อมูลที่ยังไม่ได้บันทึกเข้าคลังจะหายไป",
+            draftNote: "เอกสารที่เปิดอยู่จะถูกเก็บไว้ในอุปกรณ์นี้ แม้หน้าเว็บจะโหลดใหม่",
             msgSaved: "บันทึก {doc} เข้าคลังเอกสารแล้ว",
             msgSaveFailed: "บันทึกเข้าคลังเอกสารไม่สำเร็จ",
             msgListFailed: "เรียกดูคลังเอกสารไม่สำเร็จ",
@@ -513,9 +552,30 @@
     }
 
     function setDocType(type) {
+        if (type === currentDocType) return;
+        // A number that is in the vault belongs to that saved document, so it does not follow a type switch.
+        if (docIdentity[currentDocType]?.inVault) {
+            delete docIdentity[currentDocType];
+            if (currentDocType === 'RC') recalledReceiptTotals = null;
+        }
         currentDocType = type;
         applyDocType();
         renderApp();
+    }
+
+    // Same contents, new number and today's date.
+    function copyAsNewDocument() {
+        docIdentity = {};
+        applyDocType();
+        renderApp();
+    }
+
+    function startBlankDocument() {
+        if (!confirm(dict[currentLang].confirmNewBlank)) return;
+        itemsData = [{ desc: "", qty: 1, price: 0 }];
+        recalledReceiptTotals = null;
+        ['customerName', 'customerAddress', 'docNotes'].forEach(id => { document.getElementById(id).value = ''; });
+        copyAsNewDocument();
     }
 
     function roundMoney(value) {
@@ -779,6 +839,53 @@
 
     function updateIframePreview() {
         document.getElementById('invoicePreviewFrame').srcdoc = buildDocumentHTML();
+        saveDraft();
+    }
+
+    /* DRAFT: the open document survives a reload, e.g. when a phone drops the page while another app is in front */
+    function saveDraft() {
+        const draft = {
+            type: currentDocType,
+            language: currentLang,
+            currency: currentCurrency,
+            identity: docIdentity,
+            items: itemsData,
+            receiptTotals: recalledReceiptTotals,
+            customerName: document.getElementById('customerName').value,
+            customerAddress: document.getElementById('customerAddress').value,
+            notes: document.getElementById('docNotes').value
+        };
+        try {
+            localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+        } catch (err) {
+            console.warn('The draft could not be kept on this device.', err);
+        }
+    }
+
+    function restoreDraft() {
+        let draft = null;
+        try {
+            draft = JSON.parse(localStorage.getItem(DRAFT_KEY));
+        } catch {
+            return;
+        }
+        if (!draft || !DOC_TYPES.includes(draft.type) || !Array.isArray(draft.items)) return;
+
+        currentDocType = draft.type;
+        if (Object.hasOwn(dict, draft.language)) currentLang = draft.language;
+        if (Object.hasOwn(currencyConfig, draft.currency)) currentCurrency = draft.currency;
+        itemsData = draft.items.map(cleanItem);
+        recalledReceiptTotals = cleanTotals(draft.receiptTotals);
+        docIdentity = {};
+        DOC_TYPES.forEach(type => {
+            const saved = draft.identity?.[type];
+            if (typeof saved?.number === 'string' && DATE_KEY.test(saved.date)) {
+                docIdentity[type] = { number: saved.number, date: saved.date, inVault: saved.inVault === true };
+            }
+        });
+        document.getElementById('customerName').value = String(draft.customerName ?? '');
+        document.getElementById('customerAddress').value = String(draft.customerAddress ?? '');
+        document.getElementById('docNotes').value = String(draft.notes ?? '');
     }
 
     function renderApp() {
@@ -882,8 +989,17 @@
             const existing = await vaultRequest(path, token);
             let sha = null;
             if (existing.ok) {
-                if (!confirm(labels.confirmOverwrite.replace('{doc}', docNum))) return;
-                sha = (await existing.json()).sha;
+                const file = await existing.json();
+                const old = describeSaved(file);
+                const values = {
+                    doc: docNum,
+                    oldTotal: old.total,
+                    oldDate: old.date,
+                    newTotal: `${formatMoney(totals.grandTotal)} ${currencyConfig[savePayload.metadata.currency].symbol}`,
+                    newDate: formatDateKey(identity.date)
+                };
+                if (!confirm(labels.confirmOverwrite.replace(/\{(\w+)\}/g, (_, key) => values[key]))) return;
+                sha = file.sha;
             } else if (existing.status !== 404) {
                 alert(`❌ ${labels.msgSaveFailed}: ${await apiError(existing)}`);
                 return;
@@ -902,6 +1018,8 @@
             });
 
             if (response.ok) {
+                identity.inVault = true;
+                saveDraft();
                 alert(`🚀 ${labels.msgSaved.replace('{doc}', docNum)}`);
                 fetchVaultDocuments(); // Auto refresh select box list
             } else {
@@ -943,28 +1061,50 @@
         }
     }
 
+    function cleanItem(item) {
+        return { desc: String(item?.desc ?? ''), qty: Number(item?.qty) || 0, price: Number(item?.price) || 0 };
+    }
+
+    function cleanTotals(totals) {
+        const { subtotal, vat, grandTotal } = totals || {};
+        if (![subtotal, vat, grandTotal].every(Number.isFinite)) return null;
+        return { subtotal: roundMoney(subtotal), vat: roundMoney(vat), grandTotal: roundMoney(grandTotal) };
+    }
+
+    // Total and date of a file already in the vault, shown before it is replaced.
+    function describeSaved(file) {
+        try {
+            const bytes = Uint8Array.from(atob(file.content.replace(/\s/g, '')), ch => ch.charCodeAt(0));
+            const data = JSON.parse(new TextDecoder().decode(bytes));
+            const total = data.totals?.grandTotal ?? data.financialMetrics?.grandTotal;
+            const date = data.metadata?.documentDate || toDateKey(new Date(data.metadata?.timestamp));
+            const symbol = currencyConfig[data.metadata?.currency || 'THB'].symbol;
+            return {
+                total: Number.isFinite(total) ? `${formatMoney(total)} ${symbol}` : '?',
+                date: DATE_KEY.test(date) ? formatDateKey(date) : '?'
+            };
+        } catch {
+            return { total: '?', date: '?' };
+        }
+    }
+
     // Checks a saved file completely before anything on screen is changed.
     function parseVaultDocument(data) {
         const meta = data && data.metadata;
         if (!meta || typeof meta.documentNumber !== 'string' || !meta.documentNumber) return null;
         if (!DOC_TYPES.includes(meta.documentType) || !Array.isArray(data.items)) return null;
 
-        const items = data.items.map(item => ({
-            desc: String(item?.desc ?? ''),
-            qty: Number(item?.qty) || 0,
-            price: Number(item?.price) || 0
-        }));
+        const items = data.items.map(cleanItem);
 
         let receiptTotals = null;
         if (meta.documentType === 'RC' && items.length === 0) {
-            const { subtotal, vat, grandTotal } = data.totals || {};
-            if (![subtotal, vat, grandTotal].every(Number.isFinite)) return null;
-            receiptTotals = { subtotal: roundMoney(subtotal), vat: roundMoney(vat), grandTotal: roundMoney(grandTotal) };
+            receiptTotals = cleanTotals(data.totals);
+            if (!receiptTotals) return null;
         }
 
         // Older files have no documentDate; the time they were saved is the closest record.
         const savedAt = new Date(meta.timestamp);
-        let date = /^\d{4}-\d{2}-\d{2}$/.test(meta.documentDate) ? meta.documentDate : null;
+        let date = DATE_KEY.test(meta.documentDate) ? meta.documentDate : null;
         if (!date) date = toDateKey(Number.isNaN(savedAt.getTime()) ? new Date() : savedAt);
 
         return {
@@ -984,7 +1124,7 @@
     function showVaultDocument(saved) {
         currentDocType = saved.type;
         currentCurrency = saved.currency;
-        docIdentity = { [saved.type]: { number: saved.number, date: saved.date } };
+        docIdentity = { [saved.type]: { number: saved.number, date: saved.date, inVault: true } };
         itemsData = saved.items;
         recalledReceiptTotals = saved.receiptTotals;
         document.getElementById('customerName').value = saved.customerName;
@@ -998,6 +1138,8 @@
     async function loadSelectedVaultDocument() {
         const fileName = document.getElementById('vaultDocumentSelect').value;
         if (!fileName) return;
+        // Back to the first entry, so the same document can be chosen again.
+        document.getElementById('vaultDocumentSelect').selectedIndex = 0;
 
         const token = getActiveGitToken();
         if (!token) return;
@@ -1027,8 +1169,20 @@
 
     window.onload = function() {
         initGitToken();
+        restoreDraft();
         applyDocType();
-        renderApp();
+        setLang(currentLang);
+
+        // Home-screen shortcuts open a document type, e.g. /?type=IN
+        const wanted = new URLSearchParams(location.search).get('type');
+        if (DOC_TYPES.includes(wanted)) {
+            setDocType(wanted);
+            history.replaceState(null, '', location.pathname);
+        }
+
+        if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+            navigator.serviceWorker.register('sw.js').catch(err => console.warn('Offline support is unavailable.', err));
+        }
     };
 </script>
 </body>
