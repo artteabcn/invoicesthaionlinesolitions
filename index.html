@@ -410,6 +410,8 @@
             draftNote: "The open document is kept on this device, even if the page reloads.",
             msgSaved: "{doc} was saved to the vault.",
             msgSaveFailed: "Saving to the vault failed",
+            msgOldCopyKept: "Saved, but the earlier copy \"{file}\" could not be removed from the vault.",
+            noName: "No name",
             msgListFailed: "Could not list the vault",
             msgVaultEmpty: "The vault is empty.",
             vaultCount: "-- {count} saved document(s) found --",
@@ -468,6 +470,8 @@
             draftNote: "เอกสารที่เปิดอยู่จะถูกเก็บไว้ในอุปกรณ์นี้ แม้หน้าเว็บจะโหลดใหม่",
             msgSaved: "บันทึก {doc} เข้าคลังเอกสารแล้ว",
             msgSaveFailed: "บันทึกเข้าคลังเอกสารไม่สำเร็จ",
+            msgOldCopyKept: "บันทึกแล้ว แต่ลบสำเนาเดิม \"{file}\" ออกจากคลังไม่สำเร็จ",
+            noName: "ไม่ระบุชื่อ",
             msgListFailed: "เรียกดูคลังเอกสารไม่สำเร็จ",
             msgVaultEmpty: "ยังไม่มีเอกสารในคลัง",
             vaultCount: "-- พบเอกสารที่บันทึกไว้ {count} รายการ --",
@@ -541,6 +545,36 @@
             docIdentity[currentDocType] = { number: createDocNumber(currentDocType, now), date: toDateKey(now) };
         }
         return docIdentity[currentDocType];
+    }
+
+    // A document number as it appears in a file name.
+    function fileNumber(number) {
+        return number.replace(/[^\p{L}\p{N}-]+/gu, '-');
+    }
+
+    // Customer, date and number, e.g. "Michael Leos_2026-11-29_RC261129-141112".
+    // Used for the file in the vault and offered as the name when printing to PDF.
+    function documentName() {
+        const typed = document.getElementById('customerName').value
+            .replace(/[\u0000-\u001f\\/:*?"<>|#%_]+/g, ' ')
+            .replace(/\s+/g, ' ');
+        const customer = Array.from(typed.trim()).slice(0, 60).join('').replace(/^[. ]+|[. ]+$/g, '');
+        const { number, date } = currentIdentity();
+        return `${customer || dict[currentLang].noName}_${date}_${fileNumber(number)}`;
+    }
+
+    // Matches new names and the older ones that are the number alone.
+    function isFileOfNumber(fileName, number) {
+        return fileName === `${fileNumber(number)}.json` || fileName.endsWith(`_${fileNumber(number)}.json`);
+    }
+
+    // What the vault list shows for a file.
+    function fileLabel(fileName) {
+        const match = fileName.match(/^(.+)_(\d{4}-\d{2}-\d{2})_((QT|IN|RC)[^_]*)\.json$/);
+        if (!match) return fileName.replace(/\.json$/, '');
+        const [, customer, date, number, type] = match;
+        const typeKey = { QT: 'btnQuotation', IN: 'btnInvoice', RC: 'btnReceipt' }[type];
+        return `${customer} · ${formatDateKey(date)} · ${dict[currentLang][typeKey]} · ${number}`;
     }
 
     function applyDocType() {
@@ -680,6 +714,7 @@
         const docNotes = escapeHtml(document.getElementById('docNotes').value);
         const docNum = escapeHtml(currentIdentity().number);
         const docLang = currentLang === 'TH' ? 'th' : 'en';
+        const docName = escapeHtml(documentName());
         const totals = calculateTotals();
         const sym = currencyConfig[currentCurrency].symbol;
         const currCode = currencyConfig[currentCurrency].code;
@@ -694,7 +729,7 @@
 <html lang="${docLang}">
 <head>
     <meta charset="UTF-8">
-    <title>${docNum}</title>
+    <title>${docName}</title>
     <style>
         @page { size: auto; margin: 15mm; }
         body { font-family: sans-serif; color: #2d3748; padding: 30px; background: white; font-size: 13px; }
@@ -766,7 +801,7 @@
 <html lang="${docLang}">
 <head>
     <meta charset="UTF-8">
-    <title>${docNum}</title>
+    <title>${docName}</title>
     <style>
         @page { size: auto; margin: 15mm; }
         body { font-family: sans-serif; color: #2d3748; padding: 25px; background: white; font-size: 13px; }
@@ -839,6 +874,7 @@
 
     function updateIframePreview() {
         document.getElementById('invoicePreviewFrame').srcdoc = buildDocumentHTML();
+        document.title = documentName();
         saveDraft();
     }
 
@@ -983,12 +1019,25 @@
 
         const convertedJsonString = JSON.stringify(savePayload, null, 2);
         const base64EncodedContent = btoa(unescape(encodeURIComponent(convertedJsonString)));
-        const path = `/${encodeURIComponent(docNum)}.json`;
+        const fileName = `${documentName()}.json`;
+        const filePath = name => `/${encodeURIComponent(name)}`;
 
         try {
-            const existing = await vaultRequest(path, token);
+            // The customer may have changed since the last save, so look the file up by its number.
+            const listing = await vaultRequest('', token);
+            if (!listing.ok && listing.status !== 404) {
+                alert(`❌ ${labels.msgSaveFailed}: ${await apiError(listing)}`);
+                return;
+            }
+            const saved = listing.ok ? (await listing.json()).find(file => isFileOfNumber(file.name, docNum)) : null;
             let sha = null;
-            if (existing.ok) {
+            let oldCopy = null;
+            if (saved) {
+                const existing = await vaultRequest(filePath(saved.name), token);
+                if (!existing.ok) {
+                    alert(`❌ ${labels.msgSaveFailed}: ${await apiError(existing)}`);
+                    return;
+                }
                 const file = await existing.json();
                 const old = describeSaved(file);
                 const values = {
@@ -999,10 +1048,8 @@
                     newDate: formatDateKey(identity.date)
                 };
                 if (!confirm(labels.confirmOverwrite.replace(/\{(\w+)\}/g, (_, key) => values[key]))) return;
-                sha = file.sha;
-            } else if (existing.status !== 404) {
-                alert(`❌ ${labels.msgSaveFailed}: ${await apiError(existing)}`);
-                return;
+                if (saved.name === fileName) sha = file.sha;
+                else oldCopy = { name: saved.name, sha: file.sha };
             }
 
             const putBodyData = {
@@ -1011,7 +1058,7 @@
             };
             if (sha) putBodyData.sha = sha;
 
-            const response = await vaultRequest(path, token, {
+            const response = await vaultRequest(filePath(fileName), token, {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(putBodyData)
@@ -1020,7 +1067,16 @@
             if (response.ok) {
                 identity.inVault = true;
                 saveDraft();
-                alert(`🚀 ${labels.msgSaved.replace('{doc}', docNum)}`);
+                // The new file is in place, so the copy under the earlier name can go.
+                if (oldCopy) {
+                    const removed = await vaultRequest(filePath(oldCopy.name), token, {
+                        method: "DELETE",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ message: `vault(free-field): rename document ${docNum}`, sha: oldCopy.sha })
+                    });
+                    if (!removed.ok) alert(`⚠️ ${labels.msgOldCopyKept.replace('{file}', () => oldCopy.name)}`);
+                }
+                alert(`🚀 ${labels.msgSaved.replace('{doc}', () => fileLabel(fileName))}`);
                 fetchVaultDocuments(); // Auto refresh select box list
             } else {
                 alert(`❌ ${labels.msgSaveFailed}: ${await apiError(response)}`);
@@ -1051,7 +1107,10 @@
 
             selectEl.innerHTML = '';
             selectEl.add(new Option(labels.vaultCount.replace('{count}', jsonFiles.length), ''));
-            jsonFiles.forEach(file => selectEl.add(new Option(file.name, file.name)));
+            jsonFiles
+                .map(file => ({ name: file.name, label: fileLabel(file.name) }))
+                .sort((a, b) => a.label.localeCompare(b.label))
+                .forEach(file => selectEl.add(new Option(file.label, file.name)));
 
             if (jsonFiles.length === 0) {
                 alert(labels.msgVaultEmpty);
