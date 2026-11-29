@@ -2,19 +2,21 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Free-Field Document Studio</title>
     <style>
         :root {
             --bg-color: #f7fafc;
             --card-bg: #ffffff;
             --text-main: #1a202c;
-            --text-muted: #718096;
-            --primary: #2c7a7b;
+            --text-muted: #4a5568;
+            --primary: #25696a;
             --primary-light: rgba(44, 122, 123, 0.1);
-            --accent: #dd6b20;
+            --accent: #a84a0e;
+            --on-primary: #ffffff;
+            --on-accent: #ffffff;
             --border: #e2e8f0;
-            --danger: #e53e3e;
+            --danger: #b42323;
         }
         @media (prefers-color-scheme: dark) {
             :root {
@@ -25,6 +27,8 @@
                 --primary: #4fd1c5;
                 --primary-light: rgba(79, 209, 197, 0.1);
                 --accent: #f6ad55;
+                --on-primary: #10151f;
+                --on-accent: #10151f;
                 --border: #2d3748;
                 --danger: #fc8181;
             }
@@ -93,8 +97,9 @@
         input[type="text"], input[type="password"], input[type="number"], textarea, select { 
             width: 100%; height: 42px; padding: 0 12px; border-radius: 8px; 
             border: 1px solid var(--border); background: var(--bg-color); 
-            color: var(--text-main); font-size: 0.9rem; outline: none;
+            color: var(--text-main); font-size: 0.9rem;
         }
+        :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
         textarea { height: auto; padding: 8px 12px; }
 
         /* DYNAMIC ITEMS TABLE */
@@ -116,6 +121,10 @@
             margin-bottom: 8px;
             align-items: center;
         }
+        .item-row .cell { position: relative; min-width: 0; margin: 0; }
+        .cell-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+        .line-total { font-weight: bold; font-size: 0.85rem; text-align: right; }
+        .hint { font-size: 0.8rem; color: var(--text-muted); margin: 10px 0 0 0; }
         .btn-delete {
             background: rgba(229, 62, 62, 0.1);
             color: var(--danger);
@@ -141,9 +150,10 @@
         .summary-line.grand { font-size: 1.1rem; color: var(--primary); }
 
         .btn { width: 100%; height: 44px; border: none; border-radius: 8px; font-size: 0.9rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 8px; }
-        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary { background: var(--primary); color: var(--on-primary); }
+        .btn-print { background: #4a5568; color: #ffffff; }
         .btn-secondary { background: var(--border); color: var(--text-main); }
-        .btn-accent { background: var(--accent); color: white; }
+        .btn-accent { background: var(--accent); color: var(--on-accent); }
         .btn-toggle-active { background: var(--primary-light); color: var(--primary); border: 1px solid var(--primary); }
         .btn-toggle-inactive { background: var(--card-bg); color: var(--text-muted); border: 1px solid var(--border); }
 
@@ -161,7 +171,8 @@
                 border-radius: 8px;
                 border: 1px solid var(--border);
             }
-            .item-row input[type="text"] { grid-column: span 2; }
+            .item-row .cell-desc, .line-total { grid-column: span 2; }
+            .cell-label { position: static; width: auto; height: auto; clip-path: none; display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 2px; }
             .btn-delete { grid-column: span 2; }
             .summary-line { width: 100%; }
         }
@@ -179,13 +190,13 @@
         <div class="controls-group">
             <!-- CURRENCY TOGGLE -->
             <div class="toggle-switch">
-                <button class="toggle-btn active" id="btnCurrTHB" onclick="setCurrency('THB')">THB ฿</button>
-                <button class="toggle-btn" id="btnCurrEUR" onclick="setCurrency('EUR')">EUR €</button>
+                <button class="toggle-btn active" id="btnCurrTHB" aria-pressed="true" onclick="setCurrency('THB')">THB ฿</button>
+                <button class="toggle-btn" id="btnCurrEUR" aria-pressed="false" onclick="setCurrency('EUR')">EUR €</button>
             </div>
             <!-- LANGUAGE TOGGLE -->
             <div class="toggle-switch">
-                <button class="toggle-btn active" id="btnLangEN" onclick="setLang('EN')">EN</button>
-                <button class="toggle-btn" id="btnLangTH" onclick="setLang('TH')">ไทย</button>
+                <button class="toggle-btn active" id="btnLangEN" aria-pressed="true" onclick="setLang('EN')">EN</button>
+                <button class="toggle-btn" id="btnLangTH" aria-pressed="false" onclick="setLang('TH')">ไทย</button>
             </div>
         </div>
     </header>
@@ -194,15 +205,15 @@
     <div class="card">
         <div class="form-group inline-2">
             <div>
-                <label data-i18n="lblDocType">Document Type</label>
-                <div style="display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 6px;">
-                    <button class="btn btn-toggle-active" id="btnDocTypeQT" onclick="setDocType('QT')" data-i18n="btnQuotation">Quotation</button>
-                    <button class="btn btn-toggle-inactive" id="btnDocTypeIN" onclick="setDocType('IN')" data-i18n="btnInvoice">Invoice</button>
-                    <button class="btn btn-toggle-inactive" id="btnDocTypeRC" onclick="setDocType('RC')" data-i18n="btnReceipt">Receipt</button>
+                <label id="docTypeLabel" data-i18n="lblDocType">Document Type</label>
+                <div role="group" aria-labelledby="docTypeLabel" style="display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 6px;">
+                    <button class="btn btn-toggle-active" id="btnDocTypeQT" aria-pressed="true" onclick="setDocType('QT')" data-i18n="btnQuotation">Quotation</button>
+                    <button class="btn btn-toggle-inactive" id="btnDocTypeIN" aria-pressed="false" onclick="setDocType('IN')" data-i18n="btnInvoice">Invoice</button>
+                    <button class="btn btn-toggle-inactive" id="btnDocTypeRC" aria-pressed="false" onclick="setDocType('RC')" data-i18n="btnReceipt">Receipt</button>
                 </div>
             </div>
             <div>
-                <label data-i18n="lblDocNum">Document Code Index</label>
+                <label for="docNumber" data-i18n="lblDocNum">Document Code Index</label>
                 <input type="text" id="docNumber" readonly style="background-color: var(--border);">
             </div>
         </div>
@@ -212,11 +223,11 @@
     <div class="section-title" data-i18n="secTitleCustomer">Client & Project Metadata</div>
     <div class="card">
         <div class="form-group">
-            <label data-i18n="lblClientName">Client Name / Business Entity</label>
+            <label for="customerName" data-i18n="lblClientName">Client Name / Business Entity</label>
             <input type="text" id="customerName" value="Samui Luxury Villa Holdings" oninput="renderApp()">
         </div>
         <div class="form-group">
-            <label data-i18n="lblDeploymentLoc">Client Address / Site Location</label>
+            <label for="customerAddress" data-i18n="lblDeploymentLoc">Client Address / Site Location</label>
             <textarea id="customerAddress" rows="2" oninput="renderApp()">Bophut Hills Sub-district, Koh Samui Island, 84320</textarea>
         </div>
     </div>
@@ -243,14 +254,15 @@
                 <div class="summary-line"><span data-i18n="lblVat">VAT (7%):</span><span id="txtVat">0.00</span></div>
                 <div class="summary-line grand"><span data-i18n="lblGrandTotal">Grand Total:</span><span id="txtGrandTotal">0.00</span></div>
             </div>
+            <p class="hint" data-i18n="currencyNote">Switching currency changes the symbol only. Prices are not converted.</p>
         </div>
     </div>
 
     <!-- FREE-FIELD REMARKS / FOOTER NOTE -->
-    <div class="section-title" data-i18n="secTitleNotes">Notes & Payment Conditions</div>
+    <div class="section-title" id="notesTitle" data-i18n="secTitleNotes">Notes & Payment Conditions</div>
     <div class="card">
         <div class="form-group">
-            <textarea id="docNotes" rows="2" placeholder="e.g. Payment received via Bank Transfer..." oninput="renderApp()"></textarea>
+            <textarea id="docNotes" aria-labelledby="notesTitle" rows="2" placeholder="e.g. Payment received via Bank Transfer..." oninput="renderApp()"></textarea>
         </div>
     </div>
 
@@ -259,8 +271,8 @@
         <label style="color:var(--accent); font-weight:800;" data-i18n="lblTargetRepo">GitHub Repository Vault Sync</label>
         
         <div class="form-group" style="margin-top: 10px;">
-            <label data-i18n="lblGitToken">GitHub Personal Access Token (PAT)</label>
-            <input type="password" id="gitTokenInput" placeholder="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" oninput="handleTokenInput()">
+            <label for="gitTokenInput" data-i18n="lblGitToken">GitHub Personal Access Token (PAT)</label>
+            <input type="password" id="gitTokenInput" placeholder="github_pat_..." oninput="handleTokenInput()">
             <div style="display: flex; align-items: center; gap: 8px; margin-top: 6px;">
                 <input type="checkbox" id="chkRememberToken" onchange="toggleRememberToken()" style="width: auto; height: auto;">
                 <label for="chkRememberToken" style="font-weight: normal; margin-bottom: 0;" data-i18n="lblRememberKey">Remember Key on this Device</label>
@@ -277,7 +289,7 @@
             <button class="btn btn-secondary" onclick="fetchVaultDocuments()" data-i18n="btnFetchVault">🔍 Browse Documents in Vault</button>
         </div>
         <div class="form-group">
-            <label data-i18n="lblSelectVaultDoc">Select Saved Document to Recall</label>
+            <label for="vaultDocumentSelect" data-i18n="lblSelectVaultDoc">Select Saved Document to Recall</label>
             <select id="vaultDocumentSelect" onchange="loadSelectedVaultDocument()">
                 <option value="" data-i18n="optSelectDoc">-- Click Browse Vault to load files --</option>
             </select>
@@ -286,18 +298,23 @@
 
     <div style="display: flex; gap: 8px; margin-bottom: 16px;">
         <button class="btn btn-primary" onclick="renderApp()" data-i18n="btnRefreshFrame">Update Live Preview</button>
-        <button class="btn btn-primary" style="background:#4a5568;" onclick="triggerPrintPDF()" data-i18n="btnPrintPDF">Print / Export PDF</button>
+        <button class="btn btn-print" onclick="triggerPrintPDF()" data-i18n="btnPrintPDF">Print / Export PDF</button>
     </div>
 
     <div class="section-title" data-i18n="secTitlePreview">Document Sandbox Preview</div>
-    <iframe id="invoicePreviewFrame"></iframe>
+    <iframe id="invoicePreviewFrame" title="Document preview" sandbox="allow-same-origin allow-modals"></iframe>
 </div>
 
 <script>
     let currentDocType = 'QT';
     let currentLang = 'EN';
     let currentCurrency = 'THB'; // 'THB' or 'EUR'
-    let randomSuffix = Math.floor(10 + Math.random() * 90);
+    const DOC_TYPES = ['QT', 'IN', 'RC'];
+    const VAULT_API = 'https://api.github.com/repos/artteabcn/solarcalc/contents/vault';
+    // Number and date of each document type in this session, so switching back returns to the same one.
+    let docIdentity = {};
+    // Totals of an older receipt that was saved without its line items.
+    let recalledReceiptTotals = null;
 
     let itemsData = [
         { desc: "High-Efficiency Monocrystalline Solar Panels 550W", qty: 16, price: 5200 },
@@ -350,6 +367,18 @@
             btnRefreshFrame: "Update Live Preview",
             btnPrintPDF: "Print / Export PDF",
             secTitlePreview: "Document Sandbox Preview",
+            currencyNote: "Switching currency changes the symbol only. Prices are not converted.",
+            btnDeleteRow: "Delete row",
+            promptToken: "Provide your GitHub Personal Access Token (PAT):",
+            confirmOverwrite: "{doc} is already saved in the vault. Replace the saved copy?",
+            msgSaved: "{doc} was saved to the vault.",
+            msgSaveFailed: "Saving to the vault failed",
+            msgListFailed: "Could not list the vault",
+            msgVaultEmpty: "The vault is empty.",
+            vaultCount: "-- {count} saved document(s) found --",
+            msgLoaded: "Recalled document {doc}.",
+            msgLoadFailed: "Could not load the document",
+            msgInvalidDoc: "This file is not a saved document. Nothing was changed.",
             
             // PDF Dictionary
             titleQT: "QUOTATION", titleIN: "INVOICE", titleRC: "PAYMENT RECEIPT",
@@ -391,6 +420,18 @@
             btnRefreshFrame: "อัปเดตตัวอย่างเอกสาร",
             btnPrintPDF: "พิมพ์ / ส่งออก PDF",
             secTitlePreview: "ตัวอย่างเอกสารฉบับจริง",
+            currencyNote: "การเปลี่ยนสกุลเงินจะเปลี่ยนเฉพาะสัญลักษณ์ ไม่มีการแปลงราคา",
+            btnDeleteRow: "ลบรายการ",
+            promptToken: "กรุณาใส่ GitHub Personal Access Token (PAT):",
+            confirmOverwrite: "{doc} ถูกบันทึกไว้ในคลังแล้ว ต้องการเขียนทับหรือไม่",
+            msgSaved: "บันทึก {doc} เข้าคลังเอกสารแล้ว",
+            msgSaveFailed: "บันทึกเข้าคลังเอกสารไม่สำเร็จ",
+            msgListFailed: "เรียกดูคลังเอกสารไม่สำเร็จ",
+            msgVaultEmpty: "ยังไม่มีเอกสารในคลัง",
+            vaultCount: "-- พบเอกสารที่บันทึกไว้ {count} รายการ --",
+            msgLoaded: "ดึงข้อมูลเอกสาร {doc} แล้ว",
+            msgLoadFailed: "โหลดเอกสารไม่สำเร็จ",
+            msgInvalidDoc: "ไฟล์นี้ไม่ใช่เอกสารที่บันทึกไว้ ไม่มีการเปลี่ยนแปลงข้อมูล",
 
             // PDF Dictionary
             titleQT: "ใบเสนอราคา (QUOTATION)", titleIN: "ใบแจ้งหนี้ (INVOICE)", titleRC: "ใบเสร็จรับเงิน (PAYMENT RECEIPT)",
@@ -402,10 +443,15 @@
         }
     };
 
+    function setToggle(id, active, activeClass, inactiveClass) {
+        const el = document.getElementById(id);
+        el.className = active ? activeClass : inactiveClass;
+        el.setAttribute('aria-pressed', String(active));
+    }
+
     function setCurrency(curr) {
         currentCurrency = curr;
-        document.getElementById('btnCurrTHB').className = curr === 'THB' ? 'toggle-btn active' : 'toggle-btn';
-        document.getElementById('btnCurrEUR').className = curr === 'EUR' ? 'toggle-btn active' : 'toggle-btn';
+        ['THB', 'EUR'].forEach(c => setToggle(`btnCurr${c}`, c === curr, 'toggle-btn active', 'toggle-btn'));
 
         const sym = currencyConfig[currentCurrency].symbol;
         const labels = dict[currentLang];
@@ -417,8 +463,8 @@
 
     function setLang(lang) {
         currentLang = lang;
-        document.getElementById('btnLangEN').className = lang === 'EN' ? 'toggle-btn active' : 'toggle-btn';
-        document.getElementById('btnLangTH').className = lang === 'TH' ? 'toggle-btn active' : 'toggle-btn';
+        document.documentElement.lang = lang === 'TH' ? 'th' : 'en';
+        ['EN', 'TH'].forEach(l => setToggle(`btnLang${l}`, l === lang, 'toggle-btn active', 'toggle-btn'));
 
         const labels = dict[currentLang];
         document.querySelectorAll('[data-i18n]').forEach(el => {
@@ -429,35 +475,75 @@
         setCurrency(currentCurrency);
     }
 
+    function pad2(value) {
+        return String(value).padStart(2, '0');
+    }
+
+    function toDateKey(d) {
+        return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+    }
+
+    function formatDateKey(key) {
+        const [year, month, day] = key.split('-');
+        return `${day}/${month}/${year}`;
+    }
+
+    // Type + year, month, day + hour, minute, second, e.g. IN261128-153012
+    function createDocNumber(type, d) {
+        return `${type}${toDateKey(d).slice(2).replace(/-/g, '')}-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
+    }
+
+    function currentIdentity() {
+        if (!docIdentity[currentDocType]) {
+            const now = new Date();
+            docIdentity[currentDocType] = { number: createDocNumber(currentDocType, now), date: toDateKey(now) };
+        }
+        return docIdentity[currentDocType];
+    }
+
+    function applyDocType() {
+        DOC_TYPES.forEach(t => setToggle(`btnDocType${t}`, t === currentDocType, 'btn btn-toggle-active', 'btn btn-toggle-inactive'));
+
+        // Show/hide line items section depending on document type
+        document.getElementById('itemsSection').style.display = (currentDocType === 'RC') ? 'none' : 'block';
+        document.getElementById('docNumber').value = currentIdentity().number;
+    }
+
     function setDocType(type) {
         currentDocType = type;
-        document.getElementById('btnDocTypeQT').className = type === 'QT' ? 'btn btn-toggle-active' : 'btn btn-toggle-inactive';
-        document.getElementById('btnDocTypeIN').className = type === 'IN' ? 'btn btn-toggle-active' : 'btn btn-toggle-inactive';
-        document.getElementById('btnDocTypeRC').className = type === 'RC' ? 'btn btn-toggle-active' : 'btn btn-toggle-inactive';
-        
-        // Show/hide line items section depending on document type
-        document.getElementById('itemsSection').style.display = (type === 'RC') ? 'none' : 'block';
-
-        generateDocNumberString();
+        applyDocType();
         renderApp();
     }
 
-    function generateDocNumberString() {
-        const d = new Date();
-        const dd = String(d.getDate()).padStart(2, '0');
-        const mm = String(d.getMonth() + 1).padStart(2, '0');
-        document.getElementById('docNumber').value = `${currentDocType}${dd}${mm}${randomSuffix}`;
+    function roundMoney(value) {
+        return Math.round(Number((value * 100).toFixed(6))) / 100;
+    }
+
+    function formatMoney(value) {
+        return value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    // Unit prices may carry up to four decimals, so the line amount stays checkable.
+    function formatUnitPrice(value) {
+        return value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+    }
+
+    function lineAmount(item) {
+        return roundMoney(item.qty * item.price);
+    }
+
+    function escapeHtml(value) {
+        const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+        return String(value).replace(/[&<>"']/g, ch => entities[ch]);
     }
 
     function addItemRow() {
         itemsData.push({ desc: "", qty: 1, price: 0 });
-        renderItemsForm();
         renderApp();
     }
 
     function deleteItemRow(index) {
         itemsData.splice(index, 1);
-        renderItemsForm();
         renderApp();
     }
 
@@ -467,11 +553,10 @@
         } else {
             itemsData[index][field] = value;
         }
-        
-        const lineTotal = itemsData[index].qty * itemsData[index].price;
+
         const totalEl = document.getElementById(`lineTotal_${index}`);
         const sym = currencyConfig[currentCurrency].symbol;
-        if(totalEl) totalEl.innerText = `${lineTotal.toLocaleString('en-US', {minimumFractionDigits: 2})} ${sym}`;
+        if (totalEl) totalEl.innerText = `${formatMoney(lineAmount(itemsData[index]))} ${sym}`;
 
         calculateTotals();
         updateIframePreview();
@@ -482,44 +567,56 @@
         container.innerHTML = '';
 
         const sym = currencyConfig[currentCurrency].symbol;
+        const labels = dict[currentLang];
 
         itemsData.forEach((item, index) => {
-            const lineTotal = item.qty * item.price;
             const row = document.createElement('div');
             row.className = 'item-row';
             row.innerHTML = `
-                <input type="text" value="${item.desc}" placeholder="Description" oninput="updateItemValue(${index}, 'desc', this.value)">
-                <input type="number" value="${item.qty}" min="1" oninput="updateItemValue(${index}, 'qty', this.value)">
-                <input type="number" value="${item.price}" oninput="updateItemValue(${index}, 'price', this.value)">
-                <div style="font-weight:bold; font-size:0.85rem; text-align:right;" id="lineTotal_${index}">${lineTotal.toLocaleString('en-US', {minimumFractionDigits: 2})} ${sym}</div>
-                <button class="btn-delete" onclick="deleteItemRow(${index})">✕</button>
+                <label class="cell cell-desc"><span class="cell-label"></span><input type="text" data-field="desc" oninput="updateItemValue(${index}, 'desc', this.value)"></label>
+                <label class="cell"><span class="cell-label"></span><input type="number" data-field="qty" min="0" step="any" oninput="updateItemValue(${index}, 'qty', this.value)"></label>
+                <label class="cell"><span class="cell-label"></span><input type="number" data-field="price" step="any" oninput="updateItemValue(${index}, 'price', this.value)"></label>
+                <div class="line-total" id="lineTotal_${index}"></div>
+                <button type="button" class="btn-delete" onclick="deleteItemRow(${index})">✕</button>
             `;
+            // User text is assigned as a value, never written into the markup.
+            const captions = [labels.colDesc, labels.colQty, `${labels.colPrice} (${sym})`];
+            row.querySelectorAll('.cell-label').forEach((el, i) => { el.textContent = captions[i]; });
+            row.querySelectorAll('input').forEach(input => { input.value = item[input.dataset.field]; });
+            row.querySelector('[data-field="desc"]').placeholder = labels.colDesc;
+            row.querySelector('.line-total').textContent = `${formatMoney(lineAmount(item))} ${sym}`;
+            row.querySelector('.btn-delete').setAttribute('aria-label', `${labels.btnDeleteRow} ${index + 1}`);
             container.appendChild(row);
         });
     }
 
-    function calculateTotals() {
-        let subtotal = 0;
-        itemsData.forEach(item => { subtotal += (item.qty * item.price); });
+    function computeTotals() {
+        if (currentDocType === 'RC' && itemsData.length === 0 && recalledReceiptTotals) return recalledReceiptTotals;
 
-        const vat = subtotal * 0.07;
-        const grandTotal = subtotal + vat;
+        const subtotal = roundMoney(itemsData.reduce((sum, item) => sum + lineAmount(item), 0));
+        const vat = roundMoney(subtotal * 0.07);
+        return { subtotal, vat, grandTotal: roundMoney(subtotal + vat) };
+    }
+
+    function calculateTotals() {
+        const totals = computeTotals();
         const sym = currencyConfig[currentCurrency].symbol;
 
-        document.getElementById('txtSubtotal').innerText = `${subtotal.toLocaleString('en-US', {minimumFractionDigits: 2})} ${sym}`;
-        document.getElementById('txtVat').innerText = `${vat.toLocaleString('en-US', {minimumFractionDigits: 2})} ${sym}`;
-        document.getElementById('txtGrandTotal').innerText = `${grandTotal.toLocaleString('en-US', {minimumFractionDigits: 2})} ${sym}`;
+        document.getElementById('txtSubtotal').innerText = `${formatMoney(totals.subtotal)} ${sym}`;
+        document.getElementById('txtVat').innerText = `${formatMoney(totals.vat)} ${sym}`;
+        document.getElementById('txtGrandTotal').innerText = `${formatMoney(totals.grandTotal)} ${sym}`;
 
-        return { subtotal, vat, grandTotal };
+        return totals;
     }
 
     function buildDocumentHTML() {
         const labels = dict[currentLang];
-        const dateStr = new Date().toLocaleDateString('en-GB');
-        const custName = document.getElementById('customerName').value;
-        const custAddr = document.getElementById('customerAddress').value;
-        const docNotes = document.getElementById('docNotes').value;
-        const docNum = document.getElementById('docNumber').value;
+        const dateStr = formatDateKey(currentIdentity().date);
+        const custName = escapeHtml(document.getElementById('customerName').value);
+        const custAddr = escapeHtml(document.getElementById('customerAddress').value);
+        const docNotes = escapeHtml(document.getElementById('docNotes').value);
+        const docNum = escapeHtml(currentIdentity().number);
+        const docLang = currentLang === 'TH' ? 'th' : 'en';
         const totals = calculateTotals();
         const sym = currencyConfig[currentCurrency].symbol;
         const currCode = currencyConfig[currentCurrency].code;
@@ -531,8 +628,10 @@
         // RECEIPT VIEW (Minimal, no item details)
         if (currentDocType === 'RC') {
             return `<!DOCTYPE html>
-<html>
+<html lang="${docLang}">
 <head>
+    <meta charset="UTF-8">
+    <title>${docNum}</title>
     <style>
         @page { size: auto; margin: 15mm; }
         body { font-family: sans-serif; color: #2d3748; padding: 30px; background: white; font-size: 13px; }
@@ -580,8 +679,8 @@
     </table>
 
     <div class="receipt-card">
-        <div style="font-size: 13px; color: #718096; text-transform: uppercase; font-weight: bold;">${labels.receiptAmount}</div>
-        <div class="receipt-amount">${totals.grandTotal.toLocaleString('en-US', {minimumFractionDigits: 2})} ${sym} <span style="font-size: 14px; color:#718096;">(${currCode})</span></div>
+        <div style="font-size: 13px; color: #4a5568; text-transform: uppercase; font-weight: bold;">${labels.receiptAmount}</div>
+        <div class="receipt-amount">${formatMoney(totals.grandTotal)} ${sym} <span style="font-size: 14px; color:#4a5568;">(${currCode})</span></div>
         <div class="status-badge">✓ ${labels.receiptStatus}</div>
     </div>
 
@@ -593,20 +692,22 @@
         // FULL INVOICE / QUOTATION VIEW
         let rowsHtml = '';
         itemsData.forEach(item => {
-            const amount = item.qty * item.price;
+            const amount = lineAmount(item);
             rowsHtml += `
                 <tr>
-                    <td>${item.desc || '-'}</td>
+                    <td>${escapeHtml(item.desc) || '-'}</td>
                     <td style="text-align:center;">${item.qty}</td>
-                    <td class="num-col">${item.price.toLocaleString('en-US', {minimumFractionDigits: 2})}</td>
-                    <td class="num-col">${amount.toLocaleString('en-US', {minimumFractionDigits: 2})}</td>
+                    <td class="num-col">${formatUnitPrice(item.price)}</td>
+                    <td class="num-col">${formatMoney(amount)}</td>
                 </tr>
             `;
         });
 
         return `<!DOCTYPE html>
-<html>
+<html lang="${docLang}">
 <head>
+    <meta charset="UTF-8">
+    <title>${docNum}</title>
     <style>
         @page { size: auto; margin: 15mm; }
         body { font-family: sans-serif; color: #2d3748; padding: 25px; background: white; font-size: 13px; }
@@ -671,9 +772,9 @@
     </table>
 
     <table class="summary-table">
-        <tr><td>${labels.totalBeforeVat}</td><td class="num-col">${totals.subtotal.toLocaleString('en-US', {minimumFractionDigits: 2})} ${sym}</td></tr>
-        <tr><td>${labels.vat}</td><td class="num-col">${totals.vat.toLocaleString('en-US', {minimumFractionDigits: 2})} ${sym}</td></tr>
-        <tr class="grand-row"><td>${labels.grandTotal} (${currCode})</td><td class="num-col">${totals.grandTotal.toLocaleString('en-US', {minimumFractionDigits: 2})} ${sym}</td></tr>
+        <tr><td>${labels.totalBeforeVat}</td><td class="num-col">${formatMoney(totals.subtotal)} ${sym}</td></tr>
+        <tr><td>${labels.vat}</td><td class="num-col">${formatMoney(totals.vat)} ${sym}</td></tr>
+        <tr class="grand-row"><td>${labels.grandTotal} (${currCode})</td><td class="num-col">${formatMoney(totals.grandTotal)} ${sym}</td></tr>
     </table>
 
     ${docNotes ? `<div class="notes-box"><strong>Notes / Instructions:</strong><br>${docNotes.replace(/\n/g, '<br>')}</div>` : ''}
@@ -726,7 +827,7 @@
     function getActiveGitToken() {
         let token = document.getElementById('gitTokenInput').value.trim();
         if (!token) {
-            token = prompt("Provide your GitHub Personal Access Token (PAT):");
+            token = prompt(dict[currentLang].promptToken);
             if (token) {
                 document.getElementById('gitTokenInput').value = token;
                 if (document.getElementById('chkRememberToken').checked) {
@@ -737,41 +838,58 @@
         return token;
     }
 
+    // Every vault call goes to api.github.com, so the token is never sent anywhere else.
+    function vaultRequest(path, token, options = {}) {
+        return fetch(`${VAULT_API}${path}`, {
+            ...options,
+            cache: 'no-store',
+            headers: { "Authorization": `token ${token}`, "Accept": "application/vnd.github+json", ...options.headers }
+        });
+    }
+
+    async function apiError(response) {
+        const body = await response.json().catch(() => ({}));
+        return body.message || `HTTP ${response.status}`;
+    }
+
     async function commitDocumentToGitHub() {
         const token = getActiveGitToken();
         if (!token) return;
 
-        const docNum = document.getElementById('docNumber').value;
+        const labels = dict[currentLang];
+        const identity = currentIdentity();
+        const docNum = identity.number;
         const totals = calculateTotals();
-        
+
         const savePayload = {
             metadata: {
                 documentNumber: docNum,
                 documentType: currentDocType,
+                documentDate: identity.date,
                 language: currentLang,
                 currency: currentCurrency,
                 timestamp: new Date().toISOString(),
                 company: companyProfile,
                 customer: { name: document.getElementById('customerName').value, address: document.getElementById('customerAddress').value }
             },
-            items: currentDocType === 'RC' ? [] : itemsData,
+            items: itemsData,
             totals: totals,
             notes: document.getElementById('docNotes').value
         };
 
         const convertedJsonString = JSON.stringify(savePayload, null, 2);
         const base64EncodedContent = btoa(unescape(encodeURIComponent(convertedJsonString)));
-        const targetApiEndpointUrl = `https://api.github.com/repos/artteabcn/solarcalc/contents/vault/${docNum}.json`;
+        const path = `/${encodeURIComponent(docNum)}.json`;
 
         try {
-            const initialCheckResponse = await fetch(targetApiEndpointUrl, {
-                headers: { "Authorization": `token ${token}`, "Accept": "application/vnd.github.v3+json" }
-            });
-            
+            const existing = await vaultRequest(path, token);
             let sha = null;
-            if (initialCheckResponse.status === 200) {
-                const currentFileMetadata = await initialCheckResponse.json();
-                sha = currentFileMetadata.sha;
+            if (existing.ok) {
+                if (!confirm(labels.confirmOverwrite.replace('{doc}', docNum))) return;
+                sha = (await existing.json()).sha;
+            } else if (existing.status !== 404) {
+                alert(`❌ ${labels.msgSaveFailed}: ${await apiError(existing)}`);
+                return;
             }
 
             const putBodyData = {
@@ -780,21 +898,20 @@
             };
             if (sha) putBodyData.sha = sha;
 
-            const executeCommitResponse = await fetch(targetApiEndpointUrl, {
+            const response = await vaultRequest(path, token, {
                 method: "PUT",
-                headers: { "Authorization": `token ${token}`, "Content-Type": "application/json" },
+                headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(putBodyData)
             });
 
-            if (executeCommitResponse.ok) {
-                alert(`🚀 Document saved successfully to artteabcn/solarcalc under vault/${docNum}.json`);
+            if (response.ok) {
+                alert(`🚀 ${labels.msgSaved.replace('{doc}', docNum)}`);
                 fetchVaultDocuments(); // Auto refresh select box list
             } else {
-                const errorLog = await executeCommitResponse.json();
-                alert(`❌ GitHub sync failed: ${errorLog.message}`);
+                alert(`❌ ${labels.msgSaveFailed}: ${await apiError(response)}`);
             }
         } catch (err) {
-            alert(`❌ Network failure: ${err.message}`);
+            alert(`❌ ${labels.msgSaveFailed}: ${err.message}`);
         }
     }
 
@@ -803,96 +920,117 @@
         const token = getActiveGitToken();
         if (!token) return;
 
-        const targetApiEndpointUrl = `https://api.github.com/repos/artteabcn/solarcalc/contents/vault`;
+        const labels = dict[currentLang];
         const selectEl = document.getElementById('vaultDocumentSelect');
 
         try {
-            const response = await fetch(targetApiEndpointUrl, {
-                headers: { "Authorization": `token ${token}`, "Accept": "application/vnd.github.v3+json" }
-            });
+            const response = await vaultRequest('', token);
 
             if (!response.ok) {
-                const errorLog = await response.json();
-                alert(`❌ Failed to fetch vault contents: ${errorLog.message}`);
+                alert(`❌ ${labels.msgListFailed}: ${await apiError(response)}`);
                 return;
             }
 
             const files = await response.json();
             const jsonFiles = files.filter(file => file.name.endsWith('.json'));
 
-            selectEl.innerHTML = `<option value="">-- ${jsonFiles.length} Saved Document(s) Found --</option>`;
-
-            jsonFiles.forEach(file => {
-                const opt = document.createElement('option');
-                opt.value = file.download_url;
-                opt.innerText = file.name;
-                selectEl.appendChild(opt);
-            });
+            selectEl.innerHTML = '';
+            selectEl.add(new Option(labels.vaultCount.replace('{count}', jsonFiles.length), ''));
+            jsonFiles.forEach(file => selectEl.add(new Option(file.name, file.name)));
 
             if (jsonFiles.length === 0) {
-                alert("Vault is currently empty.");
+                alert(labels.msgVaultEmpty);
             }
         } catch (err) {
-            alert(`❌ Network error while listing vault: ${err.message}`);
+            alert(`❌ ${labels.msgListFailed}: ${err.message}`);
         }
     }
 
+    // Checks a saved file completely before anything on screen is changed.
+    function parseVaultDocument(data) {
+        const meta = data && data.metadata;
+        if (!meta || typeof meta.documentNumber !== 'string' || !meta.documentNumber) return null;
+        if (!DOC_TYPES.includes(meta.documentType) || !Array.isArray(data.items)) return null;
+
+        const items = data.items.map(item => ({
+            desc: String(item?.desc ?? ''),
+            qty: Number(item?.qty) || 0,
+            price: Number(item?.price) || 0
+        }));
+
+        let receiptTotals = null;
+        if (meta.documentType === 'RC' && items.length === 0) {
+            const { subtotal, vat, grandTotal } = data.totals || {};
+            if (![subtotal, vat, grandTotal].every(Number.isFinite)) return null;
+            receiptTotals = { subtotal: roundMoney(subtotal), vat: roundMoney(vat), grandTotal: roundMoney(grandTotal) };
+        }
+
+        // Older files have no documentDate; the time they were saved is the closest record.
+        const savedAt = new Date(meta.timestamp);
+        let date = /^\d{4}-\d{2}-\d{2}$/.test(meta.documentDate) ? meta.documentDate : null;
+        if (!date) date = toDateKey(Number.isNaN(savedAt.getTime()) ? new Date() : savedAt);
+
+        return {
+            number: meta.documentNumber,
+            type: meta.documentType,
+            date,
+            items,
+            receiptTotals,
+            language: Object.hasOwn(dict, meta.language) ? meta.language : currentLang,
+            currency: Object.hasOwn(currencyConfig, meta.currency) ? meta.currency : 'THB',
+            customerName: String(meta.customer?.name ?? ''),
+            customerAddress: String(meta.customer?.address ?? ''),
+            notes: String(data.notes ?? '')
+        };
+    }
+
+    function showVaultDocument(saved) {
+        currentDocType = saved.type;
+        currentCurrency = saved.currency;
+        docIdentity = { [saved.type]: { number: saved.number, date: saved.date } };
+        itemsData = saved.items;
+        recalledReceiptTotals = saved.receiptTotals;
+        document.getElementById('customerName').value = saved.customerName;
+        document.getElementById('customerAddress').value = saved.customerAddress;
+        document.getElementById('docNotes').value = saved.notes;
+
+        applyDocType();
+        setLang(saved.language);
+    }
+
     async function loadSelectedVaultDocument() {
-        const downloadUrl = document.getElementById('vaultDocumentSelect').value;
-        if (!downloadUrl) return;
+        const fileName = document.getElementById('vaultDocumentSelect').value;
+        if (!fileName) return;
 
         const token = getActiveGitToken();
+        if (!token) return;
 
         try {
-            const response = await fetch(downloadUrl, {
-                headers: token ? { "Authorization": `token ${token}` } : {}
+            const response = await vaultRequest(`/${encodeURIComponent(fileName)}`, token, {
+                headers: { "Accept": "application/vnd.github.raw+json" }
             });
 
             if (!response.ok) {
-                alert("Failed to load document content.");
+                alert(`❌ ${dict[currentLang].msgLoadFailed}: ${await apiError(response)}`);
                 return;
             }
 
-            const docData = await response.json();
-
-            // Populate Form Fields
-            if (docData.metadata) {
-                document.getElementById('docNumber').value = docData.metadata.documentNumber || document.getElementById('docNumber').value;
-                
-                if (docData.metadata.customer) {
-                    document.getElementById('customerName').value = docData.metadata.customer.name || '';
-                    document.getElementById('customerAddress').value = docData.metadata.customer.address || '';
-                }
-
-                if (docData.metadata.documentType) {
-                    setDocType(docData.metadata.documentType);
-                }
-                if (docData.metadata.language) {
-                    setLang(docData.metadata.language);
-                }
-                if (docData.metadata.currency) {
-                    setCurrency(docData.metadata.currency);
-                }
+            const saved = parseVaultDocument(await response.json());
+            if (!saved) {
+                alert(`❌ ${dict[currentLang].msgInvalidDoc}`);
+                return;
             }
 
-            if (docData.items && Array.isArray(docData.items)) {
-                itemsData = docData.items;
-            }
-
-            if (docData.notes) {
-                document.getElementById('docNotes').value = docData.notes;
-            }
-
-            renderApp();
-            alert(`✅ Recalled Document ${docData.metadata?.documentNumber || ''} successfully!`);
+            showVaultDocument(saved);
+            alert(`✅ ${dict[currentLang].msgLoaded.replace('{doc}', saved.number)}`);
         } catch (err) {
-            alert(`❌ Failed to parse document data: ${err.message}`);
+            alert(`❌ ${dict[currentLang].msgLoadFailed}: ${err.message}`);
         }
     }
 
     window.onload = function() {
         initGitToken();
-        generateDocNumberString();
+        applyDocType();
         renderApp();
     };
 </script>
