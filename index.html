@@ -272,11 +272,12 @@
         
         <div class="form-group" style="margin-top: 10px;">
             <label for="gitTokenInput" data-i18n="lblGitToken">GitHub Personal Access Token (PAT)</label>
-            <input type="password" id="gitTokenInput" placeholder="github_pat_..." oninput="handleTokenInput()">
+            <input type="password" id="gitTokenInput" placeholder="github_pat_..." oninput="storeGitToken()">
             <div style="display: flex; align-items: center; gap: 8px; margin-top: 6px;">
-                <input type="checkbox" id="chkRememberToken" onchange="toggleRememberToken()" style="width: auto; height: auto;">
+                <input type="checkbox" id="chkRememberToken" onchange="toggleRememberToken()" style="width: auto; height: auto;" checked>
                 <label for="chkRememberToken" style="font-weight: normal; margin-bottom: 0;" data-i18n="lblRememberKey">Remember Key on this Device</label>
             </div>
+            <p class="hint" id="tokenStatus" role="status" data-i18n="msgKeySaved" hidden>✓ Key saved in this browser. You don't need to paste it again.</p>
         </div>
 
         <button class="btn btn-accent" onclick="commitDocumentToGitHub()" style="margin-top:8px;" data-i18n="btnSaveVault">☁️ Save Document to Repo Vault</button>
@@ -359,6 +360,7 @@
             lblTargetRepo: "GitHub Repository Vault Sync",
             lblGitToken: "GitHub Personal Access Token (PAT)",
             lblRememberKey: "Remember Key on this Device",
+            msgKeySaved: "✓ Key saved in this browser. You don't need to paste it again.",
             btnSaveVault: "☁️ Save Document to Repo Vault",
             secTitleVault: "Vault Explorer & Recall",
             btnFetchVault: "🔍 Browse Documents in Vault",
@@ -383,7 +385,7 @@
             // PDF Dictionary
             titleQT: "QUOTATION", titleIN: "INVOICE", titleRC: "PAYMENT RECEIPT",
             docNumLabel: "Document No:", dateLabel: "Date:",
-            from: "Issuer / Vendor:", to: "Client / Recipient:", taxLabel: "Tax ID:",
+            to: "Client / Recipient:", taxLabel: "Tax ID:",
             totalBeforeVat: "Total Before VAT", vat: "Value Added Tax (VAT 7%)", grandTotal: "Grand Total Amount",
             receiptAmount: "Total Amount Paid", receiptStatus: "Status: Paid in Full",
             descTableHead: "Description", qtyHead: "Qty", priceHead: "Unit Price", subtotalTableHead: "Amount"
@@ -412,6 +414,7 @@
             lblTargetRepo: "ซิงค์ข้อมูลกับ GitHub Repository Vault",
             lblGitToken: "รหัส GitHub Personal Access Token (PAT)",
             lblRememberKey: "บันทึกรหัสไว้ในอุปกรณ์นี้",
+            msgKeySaved: "✓ บันทึกรหัสไว้ในเบราว์เซอร์นี้แล้ว ไม่ต้องวางรหัสอีก",
             btnSaveVault: "☁️ บันทึกเอกสารเข้าสู่ Repo Vault",
             secTitleVault: "เรียกดูและดึงข้อมูลเอกสารเก่า (Vault)",
             btnFetchVault: "🔍 ค้นหาเอกสารใน คลัง Repo Vault",
@@ -436,7 +439,7 @@
             // PDF Dictionary
             titleQT: "ใบเสนอราคา (QUOTATION)", titleIN: "ใบแจ้งหนี้ (INVOICE)", titleRC: "ใบเสร็จรับเงิน (PAYMENT RECEIPT)",
             docNumLabel: "เลขที่เอกสาร:", dateLabel: "วันที่:",
-            from: "ผู้จัดจำหน่าย / ผู้ให้บริการ:", to: "ชื่อลูกค้า / ที่อยู่จัดส่ง:", taxLabel: "เลขประจำตัวผู้เสียภาษี:",
+            to: "ชื่อลูกค้า / ที่อยู่จัดส่ง:", taxLabel: "เลขประจำตัวผู้เสียภาษี:",
             totalBeforeVat: "รวมมูลค่าก่อนภาษีมูลค่าเพิ่ม", vat: "ภาษีมูลค่าเพิ่ม (VAT 7%)", grandTotal: "จำนวนเงินรวมทั้งสิ้น",
             receiptAmount: "ยอดเงินที่ชำระแล้ว", receiptStatus: "สถานะ: ชำระเงินเรียบร้อยแล้ว",
             descTableHead: "รายการสินค้า / บริการ", qtyHead: "จำนวน", priceHead: "ราคา/หน่วย", subtotalTableHead: "จำนวนเงิน"
@@ -666,15 +669,11 @@
     <table style="margin-bottom: 20px;">
         <tr>
             <td style="width: 50%; vertical-align: top; padding-right: 15px;">
-                <div class="party-box">${labels.from}</div>
-                <strong>${companyProfile.name}</strong><br>
-                <span style="font-size:11px; color:#4a5568;">${companyProfile.address}</span>
-            </td>
-            <td style="width: 50%; vertical-align: top;">
                 <div class="party-box">${labels.to}</div>
                 <strong>${custName}</strong><br>
                 <span style="font-size:11px; color:#4a5568;">${custAddr}</span>
             </td>
+            <td></td>
         </tr>
     </table>
 
@@ -745,15 +744,11 @@
     <table style="margin-bottom: 30px;">
         <tr>
             <td style="width: 50%; vertical-align: top; padding-right: 15px;">
-                <div class="party-box">${labels.from}</div>
-                <strong>${companyProfile.name}</strong><br>
-                <span style="font-size:11px; color:#4a5568;">${companyProfile.address}</span>
-            </td>
-            <td style="width: 50%; vertical-align: top;">
                 <div class="party-box">${labels.to}</div>
                 <strong>${custName}</strong><br>
                 <span style="font-size:11px; color:#4a5568;">${custAddr}</span>
             </td>
+            <td></td>
         </tr>
     </table>
 
@@ -799,40 +794,42 @@
     }
 
     /* GIT TOKEN PERSISTENCE HELPERS */
+    // The token is kept in this browser unless the user unticks the box. It is never written into this file.
     function initGitToken() {
+        const remember = localStorage.getItem('tos_remember_pat') !== 'off';
         const savedToken = localStorage.getItem('tos_github_pat');
-        if (savedToken) {
-            document.getElementById('gitTokenInput').value = savedToken;
-            document.getElementById('chkRememberToken').checked = true;
-        }
+        document.getElementById('chkRememberToken').checked = remember;
+        if (remember && savedToken) document.getElementById('gitTokenInput').value = savedToken;
+        showTokenStatus();
     }
 
-    function handleTokenInput() {
-        if (document.getElementById('chkRememberToken').checked) {
-            const token = document.getElementById('gitTokenInput').value.trim();
+    function storeGitToken() {
+        const token = document.getElementById('gitTokenInput').value.trim();
+        if (document.getElementById('chkRememberToken').checked && token) {
             localStorage.setItem('tos_github_pat', token);
+        } else {
+            localStorage.removeItem('tos_github_pat');
         }
+        showTokenStatus();
+    }
+
+    function showTokenStatus() {
+        document.getElementById('tokenStatus').hidden = !localStorage.getItem('tos_github_pat');
     }
 
     function toggleRememberToken() {
         const isChecked = document.getElementById('chkRememberToken').checked;
-        const token = document.getElementById('gitTokenInput').value.trim();
-        if (isChecked && token) {
-            localStorage.setItem('tos_github_pat', token);
-        } else if (!isChecked) {
-            localStorage.removeItem('tos_github_pat');
-        }
+        localStorage.setItem('tos_remember_pat', isChecked ? 'on' : 'off');
+        storeGitToken();
     }
 
     function getActiveGitToken() {
         let token = document.getElementById('gitTokenInput').value.trim();
         if (!token) {
-            token = prompt(dict[currentLang].promptToken);
+            token = (prompt(dict[currentLang].promptToken) || '').trim();
             if (token) {
                 document.getElementById('gitTokenInput').value = token;
-                if (document.getElementById('chkRememberToken').checked) {
-                    localStorage.setItem('tos_github_pat', token);
-                }
+                storeGitToken();
             }
         }
         return token;
